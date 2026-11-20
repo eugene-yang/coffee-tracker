@@ -1,6 +1,6 @@
 // Inventory write actions. All writes go through mutate(): local first, synced later.
 import { mutate, nowIso, remove, savePhotoBlob } from './db/local'
-import { uuidv7 } from './db/uuid'
+import { stableId, uuidv7 } from './db/uuid'
 import { tagsFromNotes } from './domain/flavors'
 import { canonicalize, normalize } from './domain/search'
 import type { Alias, BagEventKind, Coffee, Extraction, Roaster } from './domain/types'
@@ -122,6 +122,11 @@ export interface SaveReviewInput {
   currentCoffeeId: string | null
   suggestions: Partial<ReviewForm>
   hasExtraction: boolean
+  /**
+   * Filled in automatically from the label, not confirmed by a person: the bag stays "needs review",
+   * and new roaster/coffee ids are derived from the data so devices doing this at once agree.
+   */
+  auto?: boolean
 }
 
 /** "Looks right" / Save: link or create roaster and coffee (re-buys reuse the coffee), mark the bag reviewed. */
@@ -133,7 +138,7 @@ export async function saveReview(input: SaveReviewInput): Promise<void> {
     const existing = input.roasters.find(
       (r) => normalize(r.name ?? '') === normalize(roasterName) || (r.aliases ?? []).some((a) => normalize(a) === normalize(roasterName)),
     )
-    roasterId = existing?.id ?? uuidv7()
+    roasterId = existing?.id ?? (input.auto ? stableId(`roaster:${normalize(roasterName)}`) : uuidv7())
     if (!existing) await mutate('roaster', roasterId, { name: roasterName })
   }
 
@@ -141,7 +146,7 @@ export async function saveReview(input: SaveReviewInput): Promise<void> {
   const rebuy = name
     ? input.coffees.find((c) => c.roaster_id === roasterId && normalize(c.name ?? '') === normalize(name))
     : undefined
-  const coffeeId = rebuy?.id ?? input.currentCoffeeId ?? uuidv7()
+  const coffeeId = rebuy?.id ?? input.currentCoffeeId ?? (input.auto ? stableId(`coffee:${input.bagId}`) : uuidv7())
   const tastingNotes = form.tasting_notes.split(',').map((t) => t.trim()).filter(Boolean)
   await mutate('coffee', coffeeId, {
     roaster_id: roasterId,
@@ -162,7 +167,7 @@ export async function saveReview(input: SaveReviewInput): Promise<void> {
     coffee_id: coffeeId,
     roast_date: orNull(form.roast_date),
     weight_g: Number.isFinite(grams) ? grams : null,
-    review_state: 'reviewed',
+    review_state: input.auto ? 'needs_review' : 'reviewed',
   })
 
   if (input.hasExtraction) {
@@ -170,4 +175,29 @@ export async function saveReview(input: SaveReviewInput): Promise<void> {
     const corrected = REVIEW_FIELDS.filter((f) => input.suggestions[f] !== undefined && normalize(input.suggestions[f]!) !== normalize(form[f]))
     await mutate('extraction', input.bagId, { corrected_fields: corrected })
   }
+}
+
+/**
+ * The label reader is trusted by default: as soon as a new bag's label is read, its details are saved
+ * as if confirmed, but the bag keeps "needs review" (a badge) until someone presses "Looks right".
+ * Returns false when there is nothing to fill in (label unreadable), leaving the bag untitled.
+ */
+export async function applyExtraction(
+  bagId: string,
+  ex: Extraction,
+  data: { roasters: Roaster[]; coffees: Coffee[]; aliases: Alias[] },
+): Promise<boolean> {
+  const suggestions = suggestionsFrom(ex, data.aliases)
+  if (Object.keys(suggestions).length === 0) return false
+  await saveReview({
+    bagId,
+    form: { ...emptyForm(), ...suggestions },
+    flavorTags: null,
+    ...data,
+    currentCoffeeId: null,
+    suggestions,
+    hasExtraction: false, // corrections are counted when a person confirms
+    auto: true,
+  })
+  return true
 }

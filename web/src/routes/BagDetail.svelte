@@ -113,8 +113,13 @@
       </div>
       {#if view.needsReview}
         <button class="card review" onclick={() => (editing = true)}>
-          <strong>Label details need a check</strong>
-          <span class="muted">Brewable already — review when you have a minute ›</span>
+          {#if view.bag.coffee_id}
+            <strong>Filled in from the label</strong>
+            <span class="muted">Check the details and confirm when you have a minute ›</span>
+          {:else}
+            <strong>Label details need a check</strong>
+            <span class="muted">Brewable already — review when you have a minute ›</span>
+          {/if}
         </button>
       {/if}
       {#if view.state !== 'finished'}

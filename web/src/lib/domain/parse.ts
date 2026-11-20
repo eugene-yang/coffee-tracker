@@ -32,9 +32,10 @@ function iso(y: number, m: number, d: number): string | null {
 export function parseRoastDate(text: string | null | undefined): string | null {
   if (!text) return null
   const t = text.toLowerCase()
-  let m = t.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)
+  // Separators may have spaces around them ("19. 10. 2026" on many European labels)
+  let m = t.match(/(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})/)
   if (m) return iso(+m[1], +m[2], +m[3])
-  m = t.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/)
+  m = t.match(/(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{2,4})/)
   if (m) {
     const [a, b, y] = [+m[1], +m[2], +m[3]]
     return b > 12 ? iso(y, a, b) : iso(y, b, a)

@@ -183,7 +183,9 @@ export const SECTION_LABELS: Record<SectionId, string> = {
 /** Which section a bag lives in; finished bags only appear in search results. */
 export function sectionOf(v: BagView, layout: 'phone' | 'station'): SectionId | null {
   if (v.state === 'finished') return null
-  if (v.needsReview && layout === 'phone') return 'needs_review'
+  // Once the label is read the bag is filled in and lives with the rest (with a badge); only bags
+  // still waiting for the label, or whose label couldn't be read, keep their own section
+  if (v.needsReview && !v.bag.coffee_id && layout === 'phone') return 'needs_review'
   return v.state
 }
 

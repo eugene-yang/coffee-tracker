@@ -11,6 +11,7 @@
     type ReviewField,
   } from '../lib/actions'
   import { FLAVOR_FAMILIES, tagsFromNotes } from '../lib/domain/flavors'
+  import { normalize } from '../lib/domain/search'
   import type { BagView } from '../lib/domain/inventory'
   import { aliases, coffees, extractions, roasters } from '../lib/state/live.svelte'
   import { showToast } from '../lib/state/toast.svelte'
@@ -37,17 +38,18 @@
   const extraction = $derived(extractions.get(view.id))
   const suggestions = $derived(suggestionsFrom(extraction, aliases.rows))
 
-  // Reviewed bags edit their saved values; new bags start blank and fill in as suggestions arrive.
+  // Bags with details (reviewed, or filled in from the label) edit their saved values; bags still
+  // waiting for the label start blank and fill in as suggestions arrive.
   // The form is seeded once per bag (the parent keys this component by bag id).
   const initial = untrack(() => ({
-    form: view.needsReview ? emptyForm() : formFromCoffee(view.coffee, view.roaster, view.bag),
+    form: view.bag.coffee_id ? formFromCoffee(view.coffee, view.roaster, view.bag) : emptyForm(),
     tags: view.coffee?.flavor_tags ?? null,
-    needsReview: view.needsReview,
+    blank: !view.bag.coffee_id,
   }))
   let form = $state(initial.form)
   let touched = $state(new Set<ReviewField>())
   let fromLabel = $state(new Set<ReviewField>())
-  let showMore = $state(!initial.needsReview)
+  let showMore = $state(!initial.blank)
   let tags = $state<string[] | null>(initial.tags)
   let saving = $state(false)
 
@@ -57,10 +59,10 @@
     untrack(() => {
       const next = new Set(fromLabel)
       for (const f of REVIEW_FIELDS) {
-        if (s[f] && !touched.has(f)) {
-          form[f] = s[f]!
-          next.add(f)
-        }
+        if (!s[f] || touched.has(f)) continue
+        if (!form[f]) form[f] = s[f]!
+        // Dot = still the label reader's value (auto-filled fields stay marked until confirmed)
+        if (normalize(form[f]) === normalize(s[f]!)) next.add(f)
       }
       fromLabel = next
     })

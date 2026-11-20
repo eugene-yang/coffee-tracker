@@ -102,6 +102,21 @@ test('capture a bag, review the label, browse and search on phone and station', 
   const after = await page.request.get('/api/sync/pull?since=0&limit=2000').then((r) => r.json())
   const uploaded = after.rows.filter((r: { table: string; row: { uploaded: string | null } }) => r.table === 'photo' && r.row.uploaded)
   expect(uploaded).toHaveLength(2)
+  // Once the label is read the bag is filled in on the shelf, badged until someone confirms it
+  await expect(page.getByRole('heading', { name: /^Needs review/ })).toBeHidden({ timeout: 30_000 })
+  const filled = page.locator('button.bag', { has: page.locator('.name', { hasText: /^Kii AA$/ }) })
+  await expect(filled).toHaveCount(1)
+  await expect(filled.locator('.roaster')).toHaveText('Onyx Coffee Lab')
+  await expect(filled.getByText('Review', { exact: true })).toBeVisible()
+  await filled.click()
+  await expect(page.getByRole('button', { name: /Filled in from the label/ })).toBeVisible()
+  await page.getByRole('button', { name: /Filled in from the label/ }).click()
+  await expect(page.getByLabel('Coffee')).toHaveValue('Kii AA')
+  await expect(page.getByLabel('Roast date')).toHaveValue('2026-10-03')
+  await page.getByRole('button', { name: 'Looks right' }).click()
+  await expect(page.getByRole('button', { name: /Filled in from the label/ })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click()
+  await expect(filled.getByText('Review', { exact: true })).toHaveCount(0)
 
   await phone.close()
   await station.close()
@@ -115,9 +130,10 @@ test('phone: add several bags in one pick onto the shelf; the page frame never s
   await expect(page.getByRole('radio', { name: 'Shelf' })).toHaveAttribute('aria-checked', 'true')
 
   await page.getByRole('link', { name: 'Inventory', exact: true }).click()
-  // Several photos in one pick: one bag each, waiting under Needs review (the first test left one there)
+  // Several photos in one pick: one bag each, under Needs review until the label is read
   await expect(page.getByRole('button', { name: 'Synced', exact: true })).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByRole('heading', { name: 'Needs review (1)' })).toBeVisible()
+  const badges = page.locator('button.bag .badge')
+  const badgedBefore = await badges.count() // bags other tests left unconfirmed
   // The bags already there, by id: created_at carries the synced clock offset, so it can't be
   // compared with this process's clock
   const before = await page.evaluate(
@@ -133,7 +149,10 @@ test('phone: add several bags in one pick onto the shelf; the page frame never s
   await page.getByLabel('Add bags from photos').setInputFiles([BAG_PHOTO, BAG_PHOTO])
   await expect(page.getByRole('status')).toContainText('Added 2 bags')
   await expect(page).toHaveURL(/\/inventory$/)
-  await expect(page.getByRole('heading', { name: 'Needs review (3)' })).toBeVisible()
+  await expect(badges).toHaveCount(badgedBefore + 2)
+  // ...then they're filled in on the shelf, still badged for review
+  await expect(page.getByRole('heading', { name: /^Needs review/ })).toBeHidden({ timeout: 30_000 })
+  await expect(badges).toHaveCount(badgedBefore + 2)
 
   // One photo: more of the same bag can follow, up to three
   await page.getByLabel('Add bags from photos').setInputFiles(BAG_PHOTO)
@@ -162,6 +181,10 @@ test('phone: add several bags in one pick onto the shelf; the page frame never s
   )
   expect(added).toBe(3)
   expect(events).toEqual([])
+  // Let this phone fill in and sync all its bags, so the next test's fresh device has nothing to fill
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /^Needs review/ })).toBeHidden({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Synced', exact: true })).toBeVisible({ timeout: 15_000 })
 
   // Only the content area scrolls, so iOS can't drag the bottom bars around on short pages
   for (const path of ['/', '/inventory', '/tastings', '/settings']) { // settings is taller than the screen

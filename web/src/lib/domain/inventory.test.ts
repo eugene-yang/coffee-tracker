@@ -79,6 +79,12 @@ describe('bag state and freshness', () => {
     expect(sectionOf(v, 'station')).toBe('ready')
   })
 
+  it('shows bags filled in from the label with the rest, still flagged for review', () => {
+    const [v] = views({ bags: [bag('n', { review_state: 'needs_review' })], coffees: [coffee('n', { name: 'Kii AA' })] })
+    expect(v).toMatchObject({ title: 'Kii AA', roasterName: 'Onyx', needsReview: true })
+    expect(sectionOf(v, 'phone')).toBe('ready')
+  })
+
   it('sorts open bags emptiest first and resting bags soonest ready first', () => {
     const vs = views({
       bags: [bag('a', { weight_g: 200 }), bag('b', { weight_g: 50 }), bag('r1', { roast_date: '2026-10-22' }), bag('r2', { roast_date: '2026-10-19' })],
@@ -178,6 +184,7 @@ describe('label parsing', () => {
   it('parses roast dates', () => {
     expect(parseRoastDate('Roasted 2026-10-03')).toBe('2026-10-03')
     expect(parseRoastDate('03.10.2026')).toBe('2026-10-03') // day first
+    expect(parseRoastDate('19. 10. 2026')).toBe('2026-10-19') // spaced, as on many European labels
     expect(parseRoastDate('10/23/26')).toBe('2026-10-23') // unambiguous month first
     expect(parseRoastDate('3 Oct 2026')).toBe('2026-10-03')
     expect(parseRoastDate('October 3rd, 2026')).toBe('2026-10-03')

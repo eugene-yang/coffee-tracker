@@ -30,7 +30,12 @@
 <button class="bag {layout}" class:selected class:finished={view.state === 'finished'} onclick={() => onselect(view.id)}>
   <span class="thumb"><Photo id={view.photoIds[0]} alt="" /></span>
   <span class="info">
-    {#if view.roasterName}<span class="roaster">{view.roasterName}</span>{/if}
+    {#if view.roasterName || view.needsReview}
+      <span class="top">
+        {#if view.roasterName}<span class="roaster">{view.roasterName}</span>{/if}
+        {#if view.needsReview}<span class="badge" title="Details read from the label — open to confirm">Review</span>{/if}
+      </span>
+    {/if}
     <span class="name">{view.title}</span>
     {#if view.subtitle}<span class="sub">{view.subtitle}</span>{/if}
     {#if why}<span class="why">{WHY_LABELS[why.field] ?? why.field}: {why.text}</span>{/if}
@@ -96,7 +101,26 @@
     min-width: 0;
     flex: 1;
   }
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .badge {
+    flex: none;
+    margin-left: auto;
+    padding: 1px 7px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
   .roaster {
+    min-width: 0;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
