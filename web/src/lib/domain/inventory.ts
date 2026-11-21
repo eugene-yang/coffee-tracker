@@ -113,7 +113,8 @@ export function buildBagViews(rows: InventoryRows, opts: InventoryOptions): BagV
         frozenSince = null
       } else if (e.kind === 'adjust') adjustG += e.grams_delta ?? 0
     }
-    const frozenDays = frozen && frozenSince ? daysBetween(frozenSince, opts.now) : null
+    // Event times use the server-synced clock, which can be a moment ahead of `now`: never "-1d"
+    const frozenDays = frozen && frozenSince ? Math.max(0, daysBetween(frozenSince, opts.now)) : null
     if (frozen && frozenSince) frozenMs += opts.now.getTime() - Date.parse(frozenSince)
 
     const ageDays = bag.roast_date ? daysBetween(bag.roast_date, opts.now) - Math.floor(frozenMs / 86_400_000) : null
@@ -170,14 +171,14 @@ export function buildBagViews(rows: InventoryRows, opts: InventoryOptions): BagV
   })
 }
 
-export type SectionId = 'needs_review' | 'open' | 'ready' | 'resting' | 'frozen'
+// Frozen bags are regular stock (brewed straight from the freezer), so they sit with Ready
+export type SectionId = 'needs_review' | 'open' | 'ready' | 'resting'
 
 export const SECTION_LABELS: Record<SectionId, string> = {
   needs_review: 'Needs review',
   open: 'Open',
   ready: 'Ready',
   resting: 'Resting',
-  frozen: 'Frozen',
 }
 
 /** Which section a bag lives in; finished bags only appear in search results. */
@@ -186,7 +187,7 @@ export function sectionOf(v: BagView, layout: 'phone' | 'station'): SectionId | 
   // Once the label is read the bag is filled in and lives with the rest (with a badge); only bags
   // still waiting for the label, or whose label couldn't be read, keep their own section
   if (v.needsReview && !v.bag.coffee_id && layout === 'phone') return 'needs_review'
-  return v.state
+  return v.state === 'frozen' ? 'ready' : v.state
 }
 
 export type SortKey = 'smart' | 'recent' | 'roast_date' | 'roaster'
@@ -205,12 +206,10 @@ export function compareSmart(section: SectionId, a: BagView, b: BagView): number
   switch (section) {
     case 'open':
       return nullsLast(a.gramsLeft, b.gramsLeft)
-    case 'ready':
+    case 'ready': // frozen bags included; their age doesn't count time in the freezer
       return nullsLast(b.ageDays, a.ageDays)
     case 'resting':
       return nullsLast(a.readyInDays, b.readyInDays)
-    case 'frozen':
-      return nullsLast(b.frozenDays, a.frozenDays)
     default:
       return b.addedAt.localeCompare(a.addedAt)
   }

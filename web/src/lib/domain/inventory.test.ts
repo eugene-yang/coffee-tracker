@@ -79,6 +79,19 @@ describe('bag state and freshness', () => {
     expect(sectionOf(v, 'station')).toBe('ready')
   })
 
+  it('keeps frozen bags under Ready, ordered by age without the freezer time', () => {
+    const vs = views({
+      bags: [bag('fresh', { roast_date: '2026-10-14' }), bag('frozen', { roast_date: '2026-09-01' }), bag('old', { roast_date: '2026-10-01' })],
+      events: [ev('frozen', 'frozen', '2026-09-02T00:00:00Z')],
+    })
+    const by = Object.fromEntries(vs.map((v) => [v.id, v]))
+    expect(by.frozen.state).toBe('frozen')
+    const [justNow] = views({ bags: [bag('j')], events: [ev('j', 'frozen', new Date(NOW.getTime() + 500).toISOString())] })
+    expect(justNow.frozenDays).toBe(0)
+    expect(vs.map((v) => sectionOf(v, 'phone'))).toEqual(['ready', 'ready', 'ready'])
+    expect(vs.sort((a, b) => compareSmart('ready', a, b)).map((v) => v.id)).toEqual(['old', 'fresh', 'frozen'])
+  })
+
   it('shows bags filled in from the label with the rest, still flagged for review', () => {
     const [v] = views({ bags: [bag('n', { review_state: 'needs_review' })], coffees: [coffee('n', { name: 'Kii AA' })] })
     expect(v).toMatchObject({ title: 'Kii AA', roasterName: 'Onyx', needsReview: true })

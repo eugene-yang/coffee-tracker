@@ -25,7 +25,7 @@
 
   const layout = $derived(currentLayout())
   const shortcuts = $derived(shortcutsFor())
-  const SECTION_ORDER: SectionId[] = ['needs_review', 'open', 'ready', 'resting', 'frozen']
+  const SECTION_ORDER: SectionId[] = ['needs_review', 'open', 'ready', 'resting']
   const STATE_CHIPS: { key: StateChip; label: string }[] = [
     { key: 'ready', label: 'Ready' },
     { key: 'low', label: 'Low' },
@@ -178,8 +178,7 @@
       {#each sections as s (s.id)}
         {@const shown = s.views.filter((v) => visible.has(v.id)).length}
         <section hidden={shown === 0}>
-          <!-- Frozen is regular stock (bags are brewed straight from the freezer), so it's never collapsed -->
-          <h2>{s.label}{s.id === 'needs_review' || s.id === 'frozen' ? ` (${shown})` : ''}</h2>
+          <h2>{s.label}{s.id === 'needs_review' ? ` (${shown})` : ''}</h2>
           {@render list(s.views)}
         </section>
       {/each}

@@ -180,7 +180,7 @@ export function facetValue(v: BagView, facet: Facet): string | null {
 }
 
 const STATE_MATCH: Record<StateChip, (v: BagView) => boolean> = {
-  ready: (v) => v.state === ('ready' satisfies BagState) || v.state === 'open',
+  ready: (v) => v.state === ('ready' satisfies BagState) || v.state === 'open' || v.state === 'frozen',
   low: (v) => v.lastCup,
   frozen: (v) => v.state === 'frozen',
 }

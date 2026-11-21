@@ -75,7 +75,7 @@ test('capture a bag, review the label, browse and search on phone and station', 
     })
     .toEqual(['name'])
 
-  // Station: tile with freshness and amount; tap → side panel; freeze moves it to Frozen (shown, not collapsed)
+  // Station: tile with freshness and amount; tap → side panel; a frozen bag stays under Ready (it's brewed straight from the freezer)
   const station = await browser.newContext({ viewport: { width: 1024, height: 600 } })
   const tablet = await station.newPage()
   await tablet.goto('/')
@@ -86,8 +86,9 @@ test('capture a bag, review the label, browse and search on phone and station', 
   await tile.click()
   const panel = tablet.getByRole('complementary', { name: 'Bag details' })
   await panel.getByRole('button', { name: 'Freeze' }).click()
-  await expect(tablet.getByRole('heading', { name: 'Frozen (1)' })).toBeVisible()
-  await expect(tile).toBeVisible()
+  await expect(tile).toContainText('Frozen 0d')
+  await expect(tablet.locator('section', { has: tablet.getByRole('heading', { name: 'Ready', exact: true }) }).getByRole('button', { name: /Kii AA Top Lot/ })).toBeVisible()
+  await expect(tablet.getByRole('heading', { name: /^Frozen/ })).toHaveCount(0)
   await expect(tablet.getByRole('status')).toContainText('Moved to freezer')
 
   // Offline capture on the phone: saved locally, uploaded when back online
