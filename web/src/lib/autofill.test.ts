@@ -54,6 +54,15 @@ describe('fillFromLabels', () => {
     expect(await listRows('coffee')).toHaveLength(1)
   })
 
+  it('files the bag under an existing roaster with a close name', async () => {
+    await mutate('roaster', 'r-leaves', { name: 'LEAVES COFFEE ROASTERS' })
+    await newBag('b1', { status: 'done', raw: label({ roaster: 'LEAVES COFFEE', coffee_name: 'Guji Uraga' }) })
+    await fillFromLabels()
+    const bag = await getRow('bag', 'b1')
+    expect((await getRow('coffee', bag!.coffee_id as string))!.roaster_id).toBe('r-leaves')
+    expect(await listRows('roaster')).toHaveLength(1)
+  })
+
   it('leaves bags alone that are reviewed, still being read, failed, or unreadable', async () => {
     await mutate('bag', 'reviewed', { review_state: 'reviewed' })
     await mutate('extraction', 'reviewed', { status: 'done', raw: label() })

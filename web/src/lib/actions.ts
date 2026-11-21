@@ -5,6 +5,7 @@ import { tagsFromNotes } from './domain/flavors'
 import { canonicalize, normalize } from './domain/search'
 import type { Alias, BagEventKind, Coffee, Extraction, Roaster } from './domain/types'
 import { parseRoastDate, parseWeightGrams } from './domain/parse'
+import { matchRoaster } from './domain/roasters'
 import { resizeImage } from './photo'
 
 export const MAX_PHOTOS_PER_BAG = 3
@@ -71,13 +72,23 @@ export function emptyForm(): ReviewForm {
   return Object.fromEntries(REVIEW_FIELDS.map((f) => [f, ''])) as ReviewForm
 }
 
-/** Form values suggested by the label reader; unknown stays blank, never guessed. */
-export function suggestionsFrom(ex: Extraction | undefined, aliases: Alias[]): Partial<ReviewForm> {
+/** The roaster name exactly as the label reader read it ('' if none). */
+export function labelRoaster(ex: Extraction | undefined): string {
+  const v = ex?.status === 'done' ? ex.raw?.roaster : null
+  return typeof v === 'string' ? v.trim() : ''
+}
+
+/**
+ * Form values suggested by the label reader; unknown stays blank, never guessed. The roaster is
+ * unified with one already in the inventory when the names are close (see matchRoaster).
+ */
+export function suggestionsFrom(ex: Extraction | undefined, aliases: Alias[], roasters: Roaster[] = []): Partial<ReviewForm> {
   const raw = ex?.status === 'done' ? ex.raw : null
   if (!raw) return {}
   const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const roaster = s(raw.roaster) && canonicalize(s(raw.roaster), aliases, 'roaster')
   const out: Partial<ReviewForm> = {
-    roaster: s(raw.roaster),
+    roaster: roaster && (matchRoaster(roaster, roasters)?.name ?? roaster),
     name: s(raw.coffee_name),
     roast_date: parseRoastDate(s(raw.roast_date)) ?? '',
     weight_g: String(parseWeightGrams(s(raw.weight)) ?? ''),
@@ -187,7 +198,7 @@ export async function applyExtraction(
   ex: Extraction,
   data: { roasters: Roaster[]; coffees: Coffee[]; aliases: Alias[] },
 ): Promise<boolean> {
-  const suggestions = suggestionsFrom(ex, data.aliases)
+  const suggestions = suggestionsFrom(ex, data.aliases, data.roasters)
   if (Object.keys(suggestions).length === 0) return false
   await saveReview({
     bagId,

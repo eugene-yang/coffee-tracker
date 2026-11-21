@@ -5,6 +5,7 @@
     REVIEW_FIELDS,
     emptyForm,
     formFromCoffee,
+    labelRoaster,
     retryExtraction,
     saveReview,
     suggestionsFrom,
@@ -36,7 +37,17 @@
   const MORE = REVIEW_FIELDS.filter((f) => !PRIMARY.includes(f))
 
   const extraction = $derived(extractions.get(view.id))
-  const suggestions = $derived(suggestionsFrom(extraction, aliases.rows))
+  const suggestions = $derived(suggestionsFrom(extraction, aliases.rows, roasters.rows))
+  // When the label's roaster was unified with an existing one, offer the other spelling: it may
+  // really be a different roaster (saving matches names exactly, so picking it makes a new one)
+  const roasterAlt = $derived.by(() => {
+    const read = labelRoaster(extraction)
+    const matched = suggestions.roaster
+    if (!read || !matched || normalize(read) === normalize(matched)) return null
+    return normalize(form.roaster.trim()) === normalize(read)
+      ? { value: matched, label: 'In your roasters' }
+      : { value: read, label: 'On the label' }
+  })
 
   // Bags with details (reviewed, or filled in from the label) edit their saved values; bags still
   // waiting for the label start blank and fill in as suggestions arrive.
@@ -135,6 +146,13 @@
       <input type="number" inputmode="decimal" min="0" bind:value={form[f]} oninput={() => edit(f)} />
     {:else}
       <input type="text" list="opts-{f}" bind:value={form[f]} oninput={() => edit(f)} autocomplete="off" />
+      {#if f === 'roaster' && roasterAlt}
+        {@const alt = roasterAlt}
+        <span class="alt">
+          <span class="muted">{alt.label}: “{alt.value}”</span>
+          <button type="button" onclick={(e) => { e.preventDefault(); form.roaster = alt.value; edit('roaster') }}>Use this</button>
+        </span>
+      {/if}
       {#if options(f).length}
         <datalist id="opts-{f}">
           {#each options(f) as o (o)}<option value={o}></option>{/each}
@@ -194,6 +212,24 @@
 </div>
 
 <style>
+  .alt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .alt .muted {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .alt button {
+    flex: none;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
   .field {
     display: flex;
     flex-direction: column;
