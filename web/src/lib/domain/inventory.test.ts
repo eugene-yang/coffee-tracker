@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { tagsFromNotes } from './flavors'
-import { DEFAULT_REST_WINDOW, buildBagViews, compareSmart, sectionOf, type InventoryRows } from './inventory'
+import { DEFAULT_REST_WINDOW, buildBagViews, compareSmart, groupViews, sectionOf, type InventoryRows } from './inventory'
 import { parseRoastDate, parseWeightGrams } from './parse'
 import { AliasIndex, EMPTY_FILTER, buildIndex, canonicalize, editDistance, facetCounts, matchesFilter, search } from './search'
 import type { Bag, BagEvent, Coffee, Roaster } from './types'
@@ -224,5 +224,53 @@ describe('grams used by brews', () => {
       { now: NOW, rest: DEFAULT_REST_WINDOW, doseG: 15, usedG: new Map([['b', 200]]), lastDoseG: new Map([['b', 20]]) },
     )
     expect(v).toMatchObject({ gramsLeft: 50, cupsLeft: 2, lastCup: false })
+  })
+})
+
+describe('groupViews', () => {
+  const vs = () =>
+    views({
+      bags: [
+        bag('eth1', { roast_date: '2026-09-20' }),
+        bag('eth2'),
+        bag('ken'),
+        bag('none'),
+        bag('waiting', { coffee_id: null, review_state: 'needs_review' }),
+        bag('done'),
+      ],
+      coffees: [
+        coffee('eth1', { origin: 'ETHIOPIA GUJI', roast_level: 'FOR FILTER' }),
+        coffee('eth2', { origin: '衣索比亞', roast_level: 'espresso' }),
+        coffee('ken', { origin: 'Kenya - Nyeri', roast_level: 'filter' }),
+        coffee('none', { origin: null, roast_level: null }),
+        coffee('done', { origin: 'Peru' }),
+      ],
+      events: [ev('done', 'finished', '2026-10-20T08:00:00Z')],
+    })
+  const shape = (group: Parameters<typeof groupViews>[1]) =>
+    groupViews(vs(), group, 'smart', 'phone').map((s) => [s.label, s.views.map((v) => v.id)])
+
+  it('groups by origin country, biggest first, unknown last; bags waiting for a label stay on top', () => {
+    expect(shape('country')).toEqual([
+      ['Needs review', ['waiting']],
+      ['Ethiopia', ['eth1', 'eth2']], // oldest first, as in Ready
+      ['Kenya', ['ken']],
+      ['Origin unknown', ['none']],
+    ])
+  })
+
+  it('groups by roast type and roaster', () => {
+    expect(shape('roast')).toEqual([
+      ['Needs review', ['waiting']],
+      ['Filter', ['eth1', 'ken']],
+      ['Espresso', ['eth2']],
+      ['Roast not given', ['none']],
+    ])
+    expect(shape('roaster').map(([label]) => label)).toEqual(['Needs review', 'Onyx'])
+  })
+
+  it('keeps the status sections, or one flat list', () => {
+    expect(shape('state').map(([label]) => label)).toEqual(['Needs review', 'Ready'])
+    expect(groupViews(vs(), 'none', 'roaster', 'phone').map((s) => s.views.length)).toEqual([1, 4])
   })
 })

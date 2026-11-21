@@ -9,6 +9,7 @@
     view,
     rest,
     layout,
+    display = 'photos',
     why = null,
     selected = false,
     onselect,
@@ -16,17 +17,46 @@
     view: BagView
     rest: RestWindow
     layout: 'phone' | 'station'
+    display?: 'photos' | 'list'
     why?: SearchHit['why']
     selected?: boolean
     onselect: (id: string) => void
   } = $props()
 
   const WHY_LABELS: Record<string, string> = { producer: 'producer', variety: 'variety', flavor: 'notes', notes: 'notes' }
+  // List rows fit everything on two lines: name, then roaster · origin · state · amount
+  const status = $derived(
+    view.state === 'frozen'
+      ? '❄ Frozen'
+      : view.state === 'finished'
+        ? 'Finished'
+        : view.freshness === 'resting'
+          ? `Ready in ${view.readyInDays}d`
+          : view.ageDays != null
+            ? `Day ${view.ageDays}`
+            : null,
+  )
   const amount = $derived(
     view.gramsLeft == null ? null : view.lastCup ? 'Last cup' : view.cupsLeft === 1 ? '~1 cup' : `~${view.cupsLeft} cups`,
   )
 </script>
 
+{#if display === 'list'}
+  <button class="bag row" class:selected class:finished={view.state === 'finished'} onclick={() => onselect(view.id)}>
+    <span class="info">
+      <span class="top">
+        <span class="name">{view.title}</span>
+        {#if view.needsReview}<span class="badge" title="Details read from the label — open to confirm">Review</span>{/if}
+      </span>
+      <span class="sub">
+        {#if view.roasterName}<span class="roaster">{view.roasterName}</span>{/if}
+        {[view.country, status].filter(Boolean).join(' · ')}
+      </span>
+      {#if why}<span class="why">{WHY_LABELS[why.field] ?? why.field}: {why.text}</span>{/if}
+    </span>
+    {#if amount}<span class="amount side" class:low={view.lastCup}>{amount}</span>{/if}
+  </button>
+{:else}
 <button class="bag {layout}" class:selected class:finished={view.state === 'finished'} onclick={() => onselect(view.id)}>
   <span class="thumb"><Photo id={view.photoIds[0]} alt="" /></span>
   <span class="info">
@@ -47,6 +77,7 @@
     {/if}
   </span>
 </button>
+{/if}
 
 <style>
   .bag {
@@ -79,6 +110,29 @@
     border-radius: 8px;
     overflow: hidden;
     flex: none;
+  }
+  /* Plain list: no photo, one line for the name */
+  .row {
+    align-items: center;
+    padding: 8px 12px;
+    contain-intrinsic-size: auto 60px;
+  }
+  .row .name {
+    min-width: 0;
+    font-size: 16px;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .row .roaster {
+    font-size: 11px;
+  }
+  .row .roaster::after {
+    content: ' · ';
+  }
+  .amount.side {
+    flex: none;
+    font-size: 13px;
+    color: var(--text-muted);
   }
   .station {
     flex-direction: column;

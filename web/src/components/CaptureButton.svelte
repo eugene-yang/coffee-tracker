@@ -6,6 +6,8 @@
   import { navigate } from '../lib/state/router.svelte'
   import { showToast } from '../lib/state/toast.svelte'
 
+  // compact: the header version, next to the page title
+  let { compact = false }: { compact?: boolean } = $props()
   let busy = $state(false)
 
   // One button: iOS offers Photo Library · Take Photo · Choose Files from the same picker.
@@ -27,9 +29,9 @@
   }
 </script>
 
-<label class="capture" aria-busy={busy}>
+<label class="capture" class:compact aria-busy={busy}>
   <input type="file" accept="image/*" multiple {onchange} aria-label="Add bags from photos" />
-  {busy ? 'Saving…' : '+ Add bags'}
+  {busy ? 'Saving…' : compact ? '+ Add' : '+ Add bags'}
 </label>
 
 <style>
@@ -44,6 +46,11 @@
     cursor: pointer;
     background: var(--accent);
     color: var(--accent-text);
+  }
+  .compact {
+    min-height: 38px;
+    padding: 0 12px;
+    white-space: nowrap;
   }
   input {
     position: absolute;

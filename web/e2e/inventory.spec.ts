@@ -52,7 +52,10 @@ test('capture a bag, review the label, browse and search on phone and station', 
   // Browse and search
   await page.getByRole('link', { name: 'Inventory', exact: true }).click()
   await expect(page.getByRole('button', { name: /Kii AA Top Lot/ })).toBeVisible()
-  const search = page.getByLabel('Search beans')
+  // Search hides behind a button until needed
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Search beans' }).click()
+  const search = page.getByRole('searchbox', { name: 'Search beans' })
   await search.fill('gesha')
   await expect(page.getByText('Nothing matches “gesha”.')).toBeVisible()
   await search.fill('sl28')
@@ -65,6 +68,22 @@ test('capture a bag, review the label, browse and search on phone and station', 
   await page.getByRole('button', { name: 'Fruity', exact: true }).click()
   await expect(page.getByRole('button', { name: /Kii AA Top Lot/ })).toBeVisible()
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
+
+  // Origin filter, grouping and the plain list
+  await page.getByRole('button', { name: 'Origin', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Origin' }).getByRole('button', { name: /Kenya/ }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('button', { name: 'Kenya', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Kii AA Top Lot/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await page.getByRole('button', { name: 'Group: Status' }).click()
+  await page.getByRole('menuitemradio', { name: 'Origin' }).click()
+  await expect(page.getByRole('heading', { name: /^Kenya \(\d+\)$/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Group: Origin' }).click()
+  await page.getByRole('menuitemradio', { name: 'Status' }).click()
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Kii AA Top Lot/ }).locator('img')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Photos', exact: true }).click()
 
   // The label reader's corrections are recorded for the per-field correction rate
   await syncNow(page)

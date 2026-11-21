@@ -4,6 +4,7 @@ import {
   DEFAULT_REST_WINDOW,
   REST_WINDOW_SETTING,
   buildBagViews,
+  type GroupKey,
   type RestWindow,
   type SortKey,
 } from '../domain/inventory'
@@ -12,6 +13,26 @@ import { gramsUsedByBag, lastDoseByBag } from '../domain/brew'
 import { aliases, bagEvents, bags, brews, coffees, photos, roasters, settingValue } from './live.svelte'
 
 export const DOSE_SETTING = 'default_dose_g'
+
+export type Display = 'photos' | 'list'
+
+// How this device shows the inventory (photos or a plain list, and the grouping) is remembered here
+function read<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const v = localStorage.getItem(key)
+    return allowed.includes(v as T) ? (v as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function write(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // blocked storage: the choice lasts for this session
+  }
+}
 
 class InventoryState {
   // Ages and freshness move with the clock; refresh every 10 minutes
@@ -34,6 +55,23 @@ class InventoryState {
   text = $state('')
   filter = $state<InventoryFilter>({ ...EMPTY_FILTER })
   sort = $state<SortKey>('smart')
+  #display = $state<Display>(read('coffee.inventory.display', ['photos', 'list'], 'photos'))
+  #group = $state<GroupKey>(read('coffee.inventory.group', ['state', 'country', 'roaster', 'roast', 'none'], 'state'))
+
+  get display(): Display {
+    return this.#display
+  }
+  set display(v: Display) {
+    this.#display = v
+    write('coffee.inventory.display', v)
+  }
+  get group(): GroupKey {
+    return this.#group
+  }
+  set group(v: GroupKey) {
+    this.#group = v
+    write('coffee.inventory.group', v)
+  }
 
   hits = $derived(search(this.index, this.text))
 

@@ -7,17 +7,10 @@
   import PendingStrip from '../components/PendingStrip.svelte'
   import { shortcutsFor } from '../lib/state/shortcuts.svelte'
   import { FLAVOR_FAMILIES } from '../lib/domain/flavors'
-  import {
-    SECTION_LABELS,
-    SORT_LABELS,
-    compareBy,
-    compareSmart,
-    sectionOf,
-    type BagView,
-    type SectionId,
-    type SortKey,
-  } from '../lib/domain/inventory'
-  import { isFilterActive, matchesFilter, type StateChip } from '../lib/domain/search'
+  import { GROUP_LABELS, SORT_LABELS, groupViews, type BagView, type GroupKey, type SortKey } from '../lib/domain/inventory'
+  import { isFilterActive, matchesFilter, type Facet, type StateChip } from '../lib/domain/search'
+  import { header } from '../lib/state/header.svelte'
+  import { tick } from 'svelte'
   import { currentLayout } from '../lib/state/device.svelte'
   import { inventory } from '../lib/state/inventory.svelte'
   import { bags } from '../lib/state/live.svelte'
@@ -25,15 +18,17 @@
 
   const layout = $derived(currentLayout())
   const shortcuts = $derived(shortcutsFor())
-  const SECTION_ORDER: SectionId[] = ['needs_review', 'open', 'ready', 'resting']
   const STATE_CHIPS: { key: StateChip; label: string }[] = [
     { key: 'ready', label: 'Ready' },
     { key: 'low', label: 'Low' },
     { key: 'frozen', label: 'Frozen' },
   ]
 
-  let sheetOpen = $state(false)
-  let sortOpen = $state(false)
+  // The filter sheet: every facet (More) or just origin countries (Origin chip)
+  let sheet = $state<Facet[] | null | false>(false)
+  let menu = $state<'sort' | 'group' | null>(null)
+  let searchOpen = $state(inventory.text !== '')
+  let searchInput = $state<HTMLInputElement>()
   let selectedId = $state<string | null>(null)
 
   const live = $derived(inventory.views)
@@ -50,31 +45,12 @@
       : [],
   )
 
-  // Browsing: sections in "brew next" order, or one flat list for other sorts
-  const sections = $derived.by(() => {
-    if (inventory.sort !== 'smart') {
-      const sort = inventory.sort
-      const all = live.filter((v) => v.state !== 'finished').sort((a, b) => compareBy(sort, a, b))
-      return [{ id: 'all' as const, label: SORT_LABELS[sort], views: all }]
-    }
-    const groups = new Map<SectionId, BagView[]>()
-    for (const v of live) {
-      const s = sectionOf(v, layout)
-      if (s) groups.set(s, [...(groups.get(s) ?? []), v])
-    }
-    return SECTION_ORDER.filter((s) => groups.has(s)).map((s) => ({
-      id: s,
-      label: SECTION_LABELS[s],
-      views: groups.get(s)!.sort((a, b) => compareSmart(s, a, b)),
-    }))
-  })
+  // Browsing: sections by status ("brew next"), origin, roaster or roast; or one flat list
+  const sections = $derived(groupViews(live, inventory.group, inventory.sort, layout))
 
-  const activeChips = $derived([
-    ...inventory.filter.roaster,
-    ...inventory.filter.country,
-    ...inventory.filter.process,
-    ...inventory.filter.roast_level,
-  ])
+  // Origin has its own chip; More counts the rest
+  const activeChips = $derived([...inventory.filter.roaster, ...inventory.filter.process, ...inventory.filter.roast_level])
+  const countries = $derived(inventory.filter.country)
 
   function toggleState(key: StateChip) {
     const s = inventory.filter.states
@@ -93,12 +69,72 @@
 
   function setSort(key: SortKey) {
     inventory.sort = key
-    sortOpen = false
+    menu = null
   }
+
+  function setGroup(key: GroupKey) {
+    inventory.group = key
+    menu = null
+  }
+
+  async function openSearch() {
+    searchOpen = true
+    await tick()
+    searchInput?.focus()
+  }
+
+  function closeSearch() {
+    inventory.text = ''
+    searchOpen = false
+  }
+
+  // Phone header: photo/list toggle and Add bags, next to the title
+  $effect(() => {
+    if (layout !== 'phone') return
+    header.actions = headerActions
+    return () => {
+      if (header.actions === headerActions) header.actions = null
+    }
+  })
 </script>
+
+{#snippet displayToggle()}
+  <div class="toggle" role="group" aria-label="Show bags as">
+    <button class="icon" aria-label="Photos" aria-pressed={inventory.display === 'photos'} onclick={() => (inventory.display = 'photos')}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        ><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg
+      >
+    </button>
+    <button class="icon" aria-label="List" aria-pressed={inventory.display === 'list'} onclick={() => (inventory.display = 'list')}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"
+        ><path d="M4 6h16M4 12h16M4 18h16" /></svg
+      >
+    </button>
+  </div>
+{/snippet}
+
+{#snippet headerActions()}
+  {@render displayToggle()}
+  <CaptureButton compact />
+{/snippet}
 
 {#snippet controls()}
   <div class="chips" role="toolbar" aria-label="Filters">
+    {#if layout === 'phone' && !searchOpen}
+      <button class="chip icon-chip" aria-label="Search beans" onclick={openSearch}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+          ><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg
+        >
+      </button>
+    {/if}
+    {#if layout === 'station'}{@render displayToggle()}{/if}
+    <button class="chip" class:on={countries.length > 0} onclick={() => (sheet = ['country'])}
+      >{countries.length === 1 ? countries[0] : countries.length ? `Origin · ${countries.length}` : 'Origin'}</button
+    >
+    <button class="chip" class:on={inventory.group !== 'state'} aria-expanded={menu === 'group'} onclick={() => (menu = menu === 'group' ? null : 'group')}
+      >Group: {GROUP_LABELS[inventory.group]}</button
+    >
+    <button class="chip" aria-expanded={menu === 'sort'} onclick={() => (menu = menu === 'sort' ? null : 'sort')}>Sort: {SORT_LABELS[inventory.sort]}</button>
     {#each STATE_CHIPS as c (c.key)}
       <button
         class="chip"
@@ -115,18 +151,25 @@
         onclick={() => toggleFamily(f.id)}>{f.label}</button
       >
     {/each}
-    <button class="chip" class:on={activeChips.length > 0} onclick={() => (sheetOpen = true)}
+    <button class="chip" class:on={activeChips.length > 0} onclick={() => (sheet = null)}
       >More{activeChips.length ? ` · ${activeChips.length}` : ''}</button
     >
-    <button class="chip" aria-expanded={sortOpen} onclick={() => (sortOpen = !sortOpen)}>Sort: {SORT_LABELS[inventory.sort]}</button>
     {#if filtering || searching}
       <button class="chip clear" onclick={() => inventory.clear()}>Clear</button>
     {/if}
   </div>
-  {#if sortOpen}
-    <div class="sort-menu" role="menu">
+  {#if menu === 'sort'}
+    <div class="sort-menu" role="menu" aria-label="Sort">
       {#each Object.entries(SORT_LABELS) as [key, label] (key)}
         <button role="menuitemradio" aria-checked={inventory.sort === key} class:on={inventory.sort === key} onclick={() => setSort(key as SortKey)}
+          >{label}</button
+        >
+      {/each}
+    </div>
+  {:else if menu === 'group'}
+    <div class="sort-menu" role="menu" aria-label="Group by">
+      {#each Object.entries(GROUP_LABELS) as [key, label] (key)}
+        <button role="menuitemradio" aria-checked={inventory.group === key} class:on={inventory.group === key} onclick={() => setGroup(key as GroupKey)}
           >{label}</button
         >
       {/each}
@@ -135,13 +178,14 @@
 {/snippet}
 
 {#snippet list(views: BagView[])}
-  <div class="list {layout}">
+  <div class="list {inventory.display === 'list' ? 'rows' : layout}">
     {#each views as v (v.id)}
       <div class="cell" hidden={!visible.has(v.id)}>
         <BagCard
           view={v}
           rest={inventory.rest}
           {layout}
+          display={inventory.display}
           why={inventory.hits?.get(v.id)?.why ?? null}
           selected={selectedId === v.id}
           onselect={select}
@@ -151,11 +195,9 @@
   </div>
 {/snippet}
 
-<div class="inventory {layout}" class:with-panel={layout === 'station' && selectedId}>
+<div class="inventory {layout}" class:search-open={searchOpen} class:with-panel={layout === 'station' && selectedId}>
   <div class="main">
-    {#if layout === 'phone'}
-      <div class="top"><CaptureButton /></div>
-    {:else}
+    {#if layout === 'station'}
       {@render controls()}
       {#if shortcuts.length}
         <div class="shortcuts" aria-label="Brew again">
@@ -178,7 +220,7 @@
       {#each sections as s (s.id)}
         {@const shown = s.views.filter((v) => visible.has(v.id)).length}
         <section hidden={shown === 0}>
-          <h2>{s.label}{s.id === 'needs_review' ? ` (${shown})` : ''}</h2>
+          <h2>{s.label}{s.id === 'needs_review' || inventory.group !== 'state' ? ` (${shown})` : ''}</h2>
           {@render list(s.views)}
         </section>
       {/each}
@@ -196,18 +238,34 @@
 
 {#if layout === 'phone'}
   <div class="dock">
+    {#if searchOpen}
+      <div class="search-row">
+        <input
+          type="search"
+          class="search"
+          placeholder="Search beans"
+          bind:this={searchInput}
+          bind:value={inventory.text}
+          aria-label="Search beans"
+          onkeydown={(e) => e.key === 'Escape' && closeSearch()}
+        />
+        <button class="icon" aria-label="Close search" onclick={closeSearch}>✕</button>
+      </div>
+    {/if}
     {@render controls()}
-    <input type="search" class="search" placeholder="Search beans" bind:value={inventory.text} aria-label="Search beans" />
   </div>
 {/if}
 
-{#if sheetOpen}
-  <FilterSheet onclose={() => (sheetOpen = false)} />
+{#if sheet !== false}
+  <FilterSheet only={sheet} onclose={() => (sheet = false)} />
 {/if}
 
 <style>
   .inventory.phone {
-    padding-bottom: 120px; /* room for the docked chips + search */
+    padding-bottom: 72px; /* room for the docked chips */
+  }
+  .inventory.phone.search-open {
+    padding-bottom: 128px; /* + the search box */
   }
   .inventory.station {
     display: flex;
@@ -220,10 +278,6 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-  }
-  .top {
-    display: flex;
-    justify-content: flex-end;
   }
   .shortcuts {
     display: flex;
@@ -241,6 +295,11 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  .list.rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .list.station {
     display: grid;
@@ -301,6 +360,43 @@
   }
   .dock .chip {
     min-height: 40px;
+  }
+  .toggle {
+    flex: none;
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .toggle .icon {
+    min-height: 38px;
+    min-width: 38px;
+    padding: 0 7px;
+    border: none;
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--text-muted);
+  }
+  .station .toggle .icon {
+    min-height: 56px;
+    min-width: 56px;
+  }
+  .toggle .icon[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .icon-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+  }
+  .search-row {
+    display: flex;
+    gap: 8px;
+  }
+  .search-row .icon {
+    flex: none;
+    min-width: var(--tap);
   }
   .search {
     min-height: var(--tap);

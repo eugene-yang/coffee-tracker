@@ -1,5 +1,6 @@
 // Derived inventory: bag state, freshness and amount left are computed from synced rows, never stored.
 import { familyOf } from './flavors'
+import { countryOf, roastTypeOf } from './origin'
 import { daysBetween } from './parse'
 import type { Bag, BagEvent, Coffee, Photo, Roaster } from './types'
 
@@ -31,7 +32,8 @@ export interface BagView {
   title: string
   roasterName: string
   subtitle: string // "Kenya · Washed"
-  country: string | null
+  country: string | null // one name per country, whatever the label's spelling
+  roastType: string | null // Filter, Espresso, Omni, Light…
   flavorTags: string[]
   families: string[]
   ageDays: number | null // effective: days off roast minus time in the freezer
@@ -79,10 +81,7 @@ export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-export function country(origin: string | null | undefined): string | null {
-  const c = origin?.split(/[,/–-]/)[0].trim()
-  return c || null
-}
+export const country = countryOf
 
 export function buildBagViews(rows: InventoryRows, opts: InventoryOptions): BagView[] {
   const coffees = new Map(rows.coffees.map((c) => [c.id, c]))
@@ -154,8 +153,9 @@ export function buildBagViews(rows: InventoryRows, opts: InventoryOptions): BagV
       state,
       title: coffee?.name || (needsReview ? `Untitled · ${shortDate(bag.created_at)}` : 'Untitled'),
       roasterName: roaster?.name ?? '',
-      subtitle: [coffee?.origin && country(coffee.origin), coffee?.process].filter(Boolean).join(' · '),
-      country: country(coffee?.origin),
+      subtitle: [countryOf(coffee?.origin), coffee?.process].filter(Boolean).join(' · '),
+      country: countryOf(coffee?.origin),
+      roastType: roastTypeOf(coffee?.roast_level),
       flavorTags,
       families: [...new Set(flavorTags.map(familyOf).filter((f): f is string => !!f))],
       ageDays,
@@ -224,4 +224,84 @@ export function compareBy(sort: Exclude<SortKey, 'smart'>, a: BagView, b: BagVie
     case 'roaster':
       return a.roasterName.localeCompare(b.roasterName) || a.title.localeCompare(b.title)
   }
+}
+
+export type GroupKey = 'state' | 'country' | 'roaster' | 'roast' | 'none'
+
+export const GROUP_LABELS: Record<GroupKey, string> = {
+  state: 'Status',
+  country: 'Origin',
+  roaster: 'Roaster',
+  roast: 'Roast type',
+  none: 'None',
+}
+
+const UNKNOWN_LABELS: Record<Exclude<GroupKey, 'state' | 'none'>, string> = {
+  country: 'Origin unknown',
+  roaster: 'Roaster unknown',
+  roast: 'Roast not given',
+}
+
+const STATE_RANK: Record<string, number> = { open: 0, ready: 1, resting: 2 }
+
+export interface InventorySection {
+  id: string
+  label: string
+  views: BagView[]
+}
+
+function groupValue(v: BagView, group: 'country' | 'roaster' | 'roast'): string | null {
+  return group === 'country' ? v.country : group === 'roaster' ? v.roasterName || null : v.roastType
+}
+
+/**
+ * Bags in sections: by status ("brew next" sections), origin country, roaster or roast type, or
+ * one flat list. Bags still waiting for their label keep their own section on top (phone), and
+ * finished bags only appear in search results.
+ */
+export function groupViews(views: BagView[], group: GroupKey, sort: SortKey, layout: 'phone' | 'station'): InventorySection[] {
+  const order = (a: BagView, b: BagView): number => {
+    if (sort !== 'smart') return compareBy(sort, a, b)
+    const sa = sectionOf(a, layout)!
+    const sb = sectionOf(b, layout)!
+    return (STATE_RANK[sa] ?? -1) - (STATE_RANK[sb] ?? -1) || compareSmart(sa, a, b)
+  }
+  const waiting: BagView[] = []
+  const groups = new Map<string, BagView[]>()
+  const unknown: BagView[] = []
+  for (const v of views) {
+    const s = sectionOf(v, layout)
+    if (!s) continue
+    if (s === 'needs_review' && group !== 'state') {
+      waiting.push(v)
+      continue
+    }
+    const key = group === 'state' ? s : group === 'none' ? 'all' : groupValue(v, group)
+    if (key == null) unknown.push(v)
+    else groups.set(key, [...(groups.get(key) ?? []), v])
+  }
+
+  let sections: InventorySection[]
+  if (group === 'state') {
+    const sectionOrder: SectionId[] = ['needs_review', 'open', 'ready', 'resting']
+    sections = sectionOrder
+      .filter((s) => groups.has(s))
+      .map((s) => ({
+        id: s,
+        label: SECTION_LABELS[s],
+        views: groups.get(s)!.sort((a, b) => (sort === 'smart' ? compareSmart(s, a, b) : compareBy(sort, a, b))),
+      }))
+  } else if (group === 'none') {
+    sections = groups.size ? [{ id: 'all', label: SORT_LABELS[sort], views: groups.get('all')!.sort(order) }] : []
+  } else {
+    // Biggest groups first; ties alphabetical
+    sections = [...groups]
+      .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+      .map(([key, list]) => ({ id: `${group}:${key}`, label: key, views: list.sort(order) }))
+    if (unknown.length) sections.push({ id: `${group}:`, label: UNKNOWN_LABELS[group], views: unknown.sort(order) })
+  }
+  if (waiting.length) {
+    sections.unshift({ id: 'needs_review', label: SECTION_LABELS.needs_review, views: waiting.sort((a, b) => compareSmart('needs_review', a, b)) })
+  }
+  return sections
 }

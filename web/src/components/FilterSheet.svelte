@@ -2,14 +2,20 @@
   import { facetCounts, type Facet } from '../lib/domain/search'
   import { inventory } from '../lib/state/inventory.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  // `only`: show just these facets (the Origin chip opens the sheet on origin countries)
+  let { onclose, only = null }: { onclose: () => void; only?: Facet[] | null } = $props()
 
-  const FACETS: { key: Facet; label: string }[] = [
-    { key: 'roaster', label: 'Roaster' },
+  const ALL_FACETS: { key: Facet; label: string }[] = [
     { key: 'country', label: 'Origin' },
+    { key: 'roaster', label: 'Roaster' },
+    { key: 'roast_level', label: 'Roast type' },
     { key: 'process', label: 'Process' },
-    { key: 'roast_level', label: 'Roast level' },
   ]
+  const facets = $derived(
+    ALL_FACETS.filter((f) => !only || only.includes(f.key))
+      .map((f) => ({ f, values: facetCounts(inventory.views, inventory.filter, f.key) }))
+      .filter((x) => x.values.length),
+  )
 
   function toggle(facet: Facet, value: string) {
     const list = inventory.filter[facet]
@@ -21,10 +27,8 @@
 </script>
 
 <div class="backdrop" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-label="Filters">
-  {#each FACETS as f (f.key)}
-    {@const values = facetCounts(inventory.views, inventory.filter, f.key)}
-    {#if values.length}
+<div class="sheet" role="dialog" aria-label={only?.length === 1 ? (ALL_FACETS.find((f) => f.key === only[0])?.label ?? 'Filters') : 'Filters'}>
+  {#each facets as { f, values } (f.key)}
       <section>
         <h2>{f.label}</h2>
         <div class="chips">
@@ -38,12 +42,16 @@
           {/each}
         </div>
       </section>
-    {/if}
   {:else}
     <p class="muted">Nothing to filter yet.</p>
   {/each}
   <div class="actions">
-    <button onclick={() => inventory.clear()}>Clear</button>
+    <button
+      onclick={() => {
+        if (only) inventory.filter = { ...inventory.filter, ...Object.fromEntries(only.map((k) => [k, []])) }
+        else inventory.clear()
+      }}>Clear</button
+    >
     <button class="primary" onclick={onclose}>Done</button>
   </div>
 </div>
