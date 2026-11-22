@@ -138,7 +138,7 @@
             <button class="primary" type="submit">Save</button>
             <button type="button" onclick={() => removeUser(user.id)}>Remove</button>
           </form>
-          <div class="chips">
+          <div class="swatches">
             {#each COLORS as c (c)}
               <button
                 class="swatch"
@@ -170,7 +170,7 @@
           <input type="text" placeholder="Add a person" bind:value={newName} aria-label="New person's name" />
           <button class="primary" type="submit" disabled={!newName.trim()}>Add</button>
         </div>
-        <div class="chips">
+        <div class="swatches">
           {#each COLORS as c (c)}
             <button
               type="button"
@@ -307,9 +307,16 @@
   .segmented.two {
     grid-template-columns: repeat(2, 1fr);
   }
+  /* All colors on one row: circles shrink on narrow phones instead of wrapping */
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, var(--tap)));
+    gap: 8px;
+  }
   .swatch {
-    width: var(--tap);
-    height: var(--tap);
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
     min-height: 0;
     padding: 0;
     border-radius: 50%;

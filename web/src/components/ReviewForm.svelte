@@ -234,6 +234,7 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
   }
   .label {
     font-size: 14px;
@@ -257,6 +258,18 @@
     border: 1px solid var(--border);
     background: var(--surface);
     width: 100%;
+    min-width: 0;
+  }
+  /* iOS Safari gives date inputs a fixed intrinsic width that ignores width: 100% and pushes the
+     page sideways; without native appearance it sizes like the other fields */
+  input[type='date'] {
+    display: block;
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+  }
+  input[type='date']::-webkit-date-and-time-value {
+    text-align: left;
   }
   .status {
     display: flex;

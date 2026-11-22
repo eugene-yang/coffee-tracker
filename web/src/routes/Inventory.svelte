@@ -48,6 +48,10 @@
   // Browsing: sections by status ("brew next"), origin, roaster or roast; or one flat list
   const sections = $derived(groupViews(live, inventory.group, inventory.sort, layout))
 
+  // Bags on hand (finished ones don't count), and how many the filters leave
+  const stock = $derived(live.filter((v) => v.state !== 'finished').length)
+  const shownStock = $derived(live.filter((v) => v.state !== 'finished' && visible.has(v.id)).length)
+
   // Origin has its own chip; More counts the rest
   const activeChips = $derived([...inventory.filter.roaster, ...inventory.filter.process, ...inventory.filter.roast_level])
   const countries = $derived(inventory.filter.country)
@@ -217,10 +221,13 @@
         {#if results.length}{@render list(results)}{:else}<p class="muted">Nothing matches “{inventory.text}”.</p>{/if}
       </section>
     {:else}
+      {#if stock > 0}
+        <p class="total muted">{filtering && shownStock !== stock ? `${shownStock} of ${stock} bags` : `${stock} bag${stock === 1 ? '' : 's'}`}</p>
+      {/if}
       {#each sections as s (s.id)}
         {@const shown = s.views.filter((v) => visible.has(v.id)).length}
         <section hidden={shown === 0}>
-          <h2>{s.label}{s.id === 'needs_review' || inventory.group !== 'state' ? ` (${shown})` : ''}</h2>
+          <h2>{s.label} ({shown})</h2>
           {@render list(s.views)}
         </section>
       {/each}
@@ -278,6 +285,10 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  .total {
+    margin: 0 0 -8px;
+    font-size: 14px;
   }
   .shortcuts {
     display: flex;

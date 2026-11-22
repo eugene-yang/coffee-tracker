@@ -35,6 +35,8 @@ test('capture a bag, review the label, browse and search on phone and station', 
   await page.getByLabel('Coffee').fill('Kii AA Top Lot') // a correction
   await page.getByRole('button', { name: 'More details' }).click()
   await expect(page.getByLabel('Process')).toHaveValue('Washed') // alias → canonical
+  // The form fits the phone: nothing scrolls sideways
+  expect(await page.locator('main').evaluate((m) => m.scrollWidth - m.clientWidth)).toBeLessThanOrEqual(0)
   await page.getByRole('button', { name: 'Looks right' }).click()
   await expect(page.getByRole('heading', { name: 'Kii AA Top Lot' })).toBeVisible()
   await expect(page.getByText('~16 cups · 250 g left')).toBeVisible()
@@ -79,6 +81,7 @@ test('capture a bag, review the label, browse and search on phone and station', 
   await page.getByRole('button', { name: 'Group: Status' }).click()
   await page.getByRole('menuitemradio', { name: 'Origin' }).click()
   await expect(page.getByRole('heading', { name: /^Kenya \(\d+\)$/ })).toBeVisible()
+  await expect(page.getByText(/^\d+ bags?$/)).toBeVisible()
   await page.getByRole('button', { name: 'Group: Origin' }).click()
   await page.getByRole('menuitemradio', { name: 'Status' }).click()
   await page.getByRole('button', { name: 'List', exact: true }).click()
@@ -106,7 +109,7 @@ test('capture a bag, review the label, browse and search on phone and station', 
   const panel = tablet.getByRole('complementary', { name: 'Bag details' })
   await panel.getByRole('button', { name: 'Freeze' }).click()
   await expect(tile).toContainText('Frozen 0d')
-  await expect(tablet.locator('section', { has: tablet.getByRole('heading', { name: 'Ready', exact: true }) }).getByRole('button', { name: /Kii AA Top Lot/ })).toBeVisible()
+  await expect(tablet.locator('section', { has: tablet.getByRole('heading', { name: /^Ready \(\d+\)$/ }) }).getByRole('button', { name: /Kii AA Top Lot/ })).toBeVisible()
   await expect(tablet.getByRole('heading', { name: /^Frozen/ })).toHaveCount(0)
   await expect(tablet.getByRole('status')).toContainText('Moved to freezer')
 
