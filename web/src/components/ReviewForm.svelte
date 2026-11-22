@@ -37,7 +37,7 @@
   const MORE = REVIEW_FIELDS.filter((f) => !PRIMARY.includes(f))
 
   const extraction = $derived(extractions.get(view.id))
-  const suggestions = $derived(suggestionsFrom(extraction, aliases.rows, roasters.rows))
+  const suggestions = $derived(suggestionsFrom(extraction, aliases.rows, roasters.rows, coffees.rows))
   // When the label's roaster was unified with an existing one, offer the other spelling: it may
   // really be a different roaster (saving matches names exactly, so picking it makes a new one)
   const roasterAlt = $derived.by(() => {

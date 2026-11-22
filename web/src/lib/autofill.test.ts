@@ -38,7 +38,7 @@ describe('fillFromLabels', () => {
     const bag = await getRow('bag', 'b1')
     expect(bag).toMatchObject({ review_state: 'needs_review', roast_date: '2026-10-19', weight_g: 250, coffee_id: stableId('coffee:b1') })
     const coffee = await getRow('coffee', bag!.coffee_id as string)
-    expect(coffee).toMatchObject({ name: 'Hamasho', origin: 'Ethiopia', process: 'natural', tasting_notes: ['Strawberry', 'Jasmine'] })
+    expect(coffee).toMatchObject({ name: 'Hamasho', origin: 'Ethiopia', process: 'Natural', tasting_notes: ['Strawberry', 'Jasmine'] })
     const roaster = await getRow('roaster', coffee!.roaster_id as string)
     expect(roaster).toMatchObject({ name: 'Casino Mocca' })
     // Not a person's correction: the per-field correction rate is only recorded on confirm
@@ -61,6 +61,16 @@ describe('fillFromLabels', () => {
     const bag = await getRow('bag', 'b1')
     expect((await getRow('coffee', bag!.coffee_id as string))!.roaster_id).toBe('r-leaves')
     expect(await listRows('roaster')).toHaveLength(1)
+  })
+
+  it('saves one spelling of the process, reusing the one already in the inventory', async () => {
+    await mutate('coffee', 'c-old', { name: 'Old', process: 'Natural - Adv. Fermentation', origin: 'Ethiopia, Guji' })
+    await newBag('b1', { status: 'done', raw: label({ process: 'NATURAL' }) })
+    await newBag('b2', { status: 'done', raw: label({ coffee_name: 'Other', process: 'natural - adv fermentation', origin: 'ETHIOPIA, GUJI' }) })
+    await fillFromLabels()
+    const coffeeOf = async (id: string) => getRow('coffee', (await getRow('bag', id))!.coffee_id as string)
+    expect((await coffeeOf('b1'))!.process).toBe('Natural')
+    expect(await coffeeOf('b2')).toMatchObject({ process: 'Natural - Adv. Fermentation', origin: 'Ethiopia, Guji' })
   })
 
   it('leaves bags alone that are reviewed, still being read, failed, or unreadable', async () => {

@@ -2,6 +2,7 @@
 import { familyOf } from './flavors'
 import { countryOf, roastTypeOf } from './origin'
 import { daysBetween } from './parse'
+import { processOf } from './process'
 import type { Bag, BagEvent, Coffee, Photo, Roaster } from './types'
 
 export interface RestWindow {
@@ -34,6 +35,7 @@ export interface BagView {
   subtitle: string // "Kenya · Washed"
   country: string | null // one name per country, whatever the label's spelling
   roastType: string | null // Filter, Espresso, Omni, Light…
+  process: string | null // one spelling: "WASHED" / "水洗" → "Washed"
   flavorTags: string[]
   families: string[]
   ageDays: number | null // effective: days off roast minus time in the freezer
@@ -153,9 +155,10 @@ export function buildBagViews(rows: InventoryRows, opts: InventoryOptions): BagV
       state,
       title: coffee?.name || (needsReview ? `Untitled · ${shortDate(bag.created_at)}` : 'Untitled'),
       roasterName: roaster?.name ?? '',
-      subtitle: [countryOf(coffee?.origin), coffee?.process].filter(Boolean).join(' · '),
+      subtitle: [countryOf(coffee?.origin), processOf(coffee?.process)].filter(Boolean).join(' · '),
       country: countryOf(coffee?.origin),
       roastType: roastTypeOf(coffee?.roast_level),
+      process: processOf(coffee?.process) || null,
       flavorTags,
       families: [...new Set(flavorTags.map(familyOf).filter((f): f is string => !!f))],
       ageDays,

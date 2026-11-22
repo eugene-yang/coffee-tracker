@@ -173,7 +173,7 @@ export function facetValue(v: BagView, facet: Facet): string | null {
     case 'country':
       return v.country
     case 'process':
-      return v.coffee?.process ?? null
+      return v.process
     case 'roast_level':
       return v.roastType
   }

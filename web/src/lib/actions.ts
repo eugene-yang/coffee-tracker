@@ -2,6 +2,7 @@
 import { mutate, nowIso, remove, savePhotoBlob } from './db/local'
 import { stableId, uuidv7 } from './db/uuid'
 import { tagsFromNotes } from './domain/flavors'
+import { processOf, sameAsExisting } from './domain/process'
 import { canonicalize, normalize } from './domain/search'
 import type { Alias, BagEventKind, Coffee, Extraction, Roaster } from './domain/types'
 import { parseRoastDate, parseWeightGrams } from './domain/parse'
@@ -82,7 +83,12 @@ export function labelRoaster(ex: Extraction | undefined): string {
  * Form values suggested by the label reader; unknown stays blank, never guessed. The roaster is
  * unified with one already in the inventory when the names are close (see matchRoaster).
  */
-export function suggestionsFrom(ex: Extraction | undefined, aliases: Alias[], roasters: Roaster[] = []): Partial<ReviewForm> {
+export function suggestionsFrom(
+  ex: Extraction | undefined,
+  aliases: Alias[],
+  roasters: Roaster[] = [],
+  coffees: Coffee[] = [],
+): Partial<ReviewForm> {
   const raw = ex?.status === 'done' ? ex.raw : null
   if (!raw) return {}
   const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
@@ -95,7 +101,7 @@ export function suggestionsFrom(ex: Extraction | undefined, aliases: Alias[], ro
     origin: s(raw.origin) && canonicalize(s(raw.origin), aliases, 'origin'),
     producer: s(raw.producer),
     variety: s(raw.variety) && canonicalize(s(raw.variety), aliases, 'variety'),
-    process: s(raw.process) && canonicalize(s(raw.process), aliases, 'process'),
+    process: s(raw.process) && sameAsExisting(processOf(s(raw.process), aliases), coffees.map((c) => c.process)),
     roast_level: s(raw.roast_level) && canonicalize(s(raw.roast_level), aliases, 'roast_level'),
     altitude: s(raw.altitude),
     tasting_notes: Array.isArray(raw.tasting_notes) ? raw.tasting_notes.map(s).filter(Boolean).join(', ') : '',
@@ -159,14 +165,17 @@ export async function saveReview(input: SaveReviewInput): Promise<void> {
     : undefined
   const coffeeId = rebuy?.id ?? input.currentCoffeeId ?? (input.auto ? stableId(`coffee:${input.bagId}`) : uuidv7())
   const tastingNotes = form.tasting_notes.split(',').map((t) => t.trim()).filter(Boolean)
+  // A value already in the inventory up to case and punctuation is saved with that spelling
+  const existing = (field: 'origin' | 'producer' | 'variety' | 'process' | 'roast_level', value: string) =>
+    orNull(sameAsExisting(value.trim(), input.coffees.map((c) => c[field])))
   await mutate('coffee', coffeeId, {
     roaster_id: roasterId,
     name,
-    origin: orNull(canonicalize(form.origin, aliases, 'origin')),
-    producer: orNull(form.producer),
-    variety: orNull(canonicalize(form.variety, aliases, 'variety')),
-    process: orNull(canonicalize(form.process, aliases, 'process')),
-    roast_level: orNull(canonicalize(form.roast_level, aliases, 'roast_level')),
+    origin: existing('origin', canonicalize(form.origin, aliases, 'origin')),
+    producer: existing('producer', form.producer),
+    variety: existing('variety', canonicalize(form.variety, aliases, 'variety')),
+    process: existing('process', processOf(form.process, aliases)),
+    roast_level: existing('roast_level', canonicalize(form.roast_level, aliases, 'roast_level')),
     altitude: orNull(form.altitude),
     tasting_notes: tastingNotes,
     flavor_tags: input.flavorTags ?? tagsFromNotes(tastingNotes),
@@ -198,7 +207,7 @@ export async function applyExtraction(
   ex: Extraction,
   data: { roasters: Roaster[]; coffees: Coffee[]; aliases: Alias[] },
 ): Promise<boolean> {
-  const suggestions = suggestionsFrom(ex, data.aliases, data.roasters)
+  const suggestions = suggestionsFrom(ex, data.aliases, data.roasters, data.coffees)
   if (Object.keys(suggestions).length === 0) return false
   await saveReview({
     bagId,
