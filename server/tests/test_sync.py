@@ -76,6 +76,12 @@ def test_setting_value_roundtrips_as_json(client):
     assert row["id"] == "temp_bands" and row["value"] == value
 
 
+def test_bag_tags_roundtrip_as_a_list(client):
+    push(client, op(table="bag", id="b1", review_state="reviewed", tags=["Everyday", "Precious"]))
+    row = pull(client)["rows"][0]["row"]
+    assert row["tags"] == ["Everyday", "Precious"]
+
+
 @pytest.mark.parametrize(
     "bad",
     [

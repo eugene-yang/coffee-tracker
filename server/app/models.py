@@ -35,7 +35,7 @@ SYNC_TABLES: dict[str, SyncTable] = {
         _t("roaster", text="name", json="aliases"),
         _t("coffee", text="roaster_id name origin producer variety process roast_level altitude notes",
            json="tasting_notes flavor_tags"),
-        _t("bag", text="coffee_id roast_date purchased_at review_state", number="weight_g price"),
+        _t("bag", text="coffee_id roast_date purchased_at review_state", number="weight_g price", json="tags"),
         _t("bag_event", text="bag_id kind at user_id", number="grams_delta"),
         _t("photo", text="bag_id sha256 uploaded", number="position width height", server_only="uploaded"),
         _t("extraction", text="status model prompt_version error queued_at finished_at",

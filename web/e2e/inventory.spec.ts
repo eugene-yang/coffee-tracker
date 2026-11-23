@@ -45,6 +45,17 @@ test('capture a bag, review the label, browse and search on phone and station', 
   await page.getByRole('button', { name: 'Looks right' }).click()
   await expect(page.getByRole('heading', { name: 'Kii AA Top Lot' })).toBeVisible()
   await expect(page.getByText('~16 cups · 250 g left')).toBeVisible()
+
+  // Tags: a suggested one, and a new one (one spelling per tag)
+  const tags = page.getByRole('group', { name: 'Tags' })
+  await tags.getByRole('button', { name: 'Everyday' }).click()
+  await expect(tags.getByRole('button', { name: '✓ Everyday' })).toHaveAttribute('aria-pressed', 'true')
+  await tags.getByRole('button', { name: '+ Tag' }).click()
+  await tags.getByLabel('New tag').fill('  birthday   gift ')
+  await tags.getByRole('button', { name: 'Add' }).click()
+  await expect(tags.getByRole('button', { name: '✓ birthday gift' })).toBeVisible()
+  await tags.getByRole('button', { name: '✓ birthday gift' }).click() // off again: no bag has it, so it's gone
+  await expect(tags.getByRole('button', { name: /birthday gift/ })).toHaveCount(0)
   // New bags go straight into the freezer by default (Settings → Beans); take this one out
   await page.getByRole('button', { name: 'Thaw' }).click()
   await expect(page.getByRole('status')).toContainText('Out of the freezer')
@@ -74,6 +85,9 @@ test('capture a bag, review the label, browse and search on phone and station', 
   await expect(page.getByText('No bags match these filters.')).toBeVisible()
   await page.getByRole('button', { name: 'Fruity', exact: true }).click()
   await expect(page.getByRole('button', { name: /Kii AA Top Lot/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await page.getByRole('button', { name: '#Everyday' }).click()
+  await expect(page.getByRole('button', { name: /Kii AA Top Lot/ })).toContainText('Everyday')
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
 
   // Origin filter, grouping and the plain list

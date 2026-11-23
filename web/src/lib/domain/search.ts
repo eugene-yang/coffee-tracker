@@ -3,10 +3,10 @@ import { flavorTag } from './flavors'
 import type { BagView, BagState } from './inventory'
 import type { Alias } from './types'
 
-export type SearchField = 'roaster' | 'name' | 'origin' | 'producer' | 'variety' | 'process' | 'flavor' | 'notes'
+export type SearchField = 'roaster' | 'name' | 'origin' | 'producer' | 'variety' | 'process' | 'flavor' | 'notes' | 'tag'
 
 // Fields already visible on a tile don't need a "why it matched" line
-const SHOWN_ON_TILE = new Set<SearchField>(['roaster', 'name', 'origin', 'process'])
+const SHOWN_ON_TILE = new Set<SearchField>(['roaster', 'name', 'origin', 'process', 'tag'])
 const PRIMARY = new Set<SearchField>(['roaster', 'name'])
 
 export function normalize(s: string): string {
@@ -75,6 +75,7 @@ export function buildIndex(views: BagView[], aliases: AliasIndex): SearchIndex {
       ['notes', c?.notes],
       ...(c?.tasting_notes ?? []).map((n): [SearchField, string] => ['flavor', n]),
       ...v.flavorTags.map((t): [SearchField, string | undefined] => ['flavor', flavorTag(t)?.label]),
+      ...v.tags.map((t): [SearchField, string] => ['tag', t]),
     ]
     const tokens: IndexedToken[] = []
     for (const [field, text] of values) {
@@ -156,13 +157,14 @@ export type StateChip = 'ready' | 'low' | 'frozen'
 export interface InventoryFilter {
   states: StateChip[]
   families: string[]
+  tags: string[]
   roaster: string[]
   country: string[]
   process: string[]
   roast_level: string[]
 }
 
-export const EMPTY_FILTER: InventoryFilter = { states: [], families: [], roaster: [], country: [], process: [], roast_level: [] }
+export const EMPTY_FILTER: InventoryFilter = { states: [], families: [], tags: [], roaster: [], country: [], process: [], roast_level: [] }
 
 export type Facet = 'roaster' | 'country' | 'process' | 'roast_level'
 
@@ -189,6 +191,7 @@ const STATE_MATCH: Record<StateChip, (v: BagView) => boolean> = {
 export function matchesFilter(v: BagView, f: InventoryFilter, skip?: Facet): boolean {
   if (f.states.length && !f.states.some((s) => STATE_MATCH[s](v))) return false
   if (f.families.length && !f.families.some((fam) => v.families.includes(fam))) return false
+  if (f.tags.length && !f.tags.some((t) => v.tags.includes(t))) return false
   for (const facet of ['roaster', 'country', 'process', 'roast_level'] as Facet[]) {
     if (facet === skip || f[facet].length === 0) continue
     const value = facetValue(v, facet)

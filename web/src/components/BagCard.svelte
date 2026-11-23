@@ -46,6 +46,7 @@
     <span class="info">
       <span class="top">
         <span class="name">{view.title}</span>
+        {#each view.tags as t (t)}<span class="tag">{t}</span>{/each}
         {#if view.needsReview}<span class="badge" title="Details read from the label — open to confirm">Review</span>{/if}
       </span>
       <span class="sub">
@@ -68,6 +69,7 @@
     {/if}
     <span class="name">{view.title}</span>
     {#if view.subtitle}<span class="sub">{view.subtitle}</span>{/if}
+    {#if view.tags.length}<span class="tags">{#each view.tags as t (t)}<span class="tag">{t}</span>{/each}</span>{/if}
     {#if why}<span class="why">{WHY_LABELS[why.field] ?? why.field}: {why.text}</span>{/if}
     <FreshnessBar {view} {rest} />
     {#if amount}
@@ -172,6 +174,21 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tag {
+    flex: none;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
   }
   .roaster {
     min-width: 0;

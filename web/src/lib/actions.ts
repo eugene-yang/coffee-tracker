@@ -1,10 +1,11 @@
 // Inventory write actions. All writes go through mutate(): local first, synced later.
-import { mutate, nowIso, remove, savePhotoBlob } from './db/local'
+import { getRow, mutate, nowIso, remove, savePhotoBlob } from './db/local'
 import { stableId, uuidv7 } from './db/uuid'
 import { tagsFromNotes } from './domain/flavors'
 import { processOf, sameAsExisting } from './domain/process'
+import { toggleBagTag } from './domain/tags'
 import { canonicalize, normalize } from './domain/search'
-import type { Alias, BagEventKind, Coffee, Extraction, Roaster } from './domain/types'
+import type { Alias, Bag, BagEventKind, Coffee, Extraction, Roaster } from './domain/types'
 import { parseRoastDate, parseWeightGrams } from './domain/parse'
 import { matchRoaster } from './domain/roasters'
 import { resizeImage } from './photo'
@@ -40,6 +41,12 @@ export async function addBagEvent(bagId: string, kind: BagEventKind, userId: str
   const id = uuidv7()
   await mutate('bag_event', id, { bag_id: bagId, kind, at: nowIso(), user_id: userId, grams_delta: gramsDelta ?? null })
   return id
+}
+
+/** Put a tag on a bag or take it off; reads the stored row so quick taps don't overwrite each other. */
+export async function toggleTag(bagId: string, tag: string): Promise<void> {
+  const row = (await getRow('bag', bagId)) as Bag | undefined
+  await mutate('bag', bagId, { tags: toggleBagTag(row?.tags, tag) })
 }
 
 export function undoBagEvent(eventId: string): Promise<unknown> {

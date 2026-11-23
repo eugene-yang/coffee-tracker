@@ -2,6 +2,7 @@
   // A bag: brew it first, then its state, its whole brew + rating history and the label details.
   // Editing the details (or reviewing a new bag's label) is a separate step.
   import BagActions from '../components/BagActions.svelte'
+  import BagTags from '../components/BagTags.svelte'
   import BagHistory from '../components/BagHistory.svelte'
   import ConfirmDialog from '../components/ConfirmDialog.svelte'
   import FreshnessBar from '../components/FreshnessBar.svelte'
@@ -133,6 +134,7 @@
         <p class="amount">{view.lastCup ? 'Last cup' : `~${view.cupsLeft} cups`} · {Math.round(view.gramsLeft)} g left</p>
       {/if}
       <BagActions {view} />
+      <BagTags {view} />
 
       <BagHistory bagId={view.id} />
 

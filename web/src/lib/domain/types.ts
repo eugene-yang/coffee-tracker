@@ -36,6 +36,7 @@ export interface Bag extends Row {
   price: number | null
   purchased_at: string | null
   review_state: 'needs_review' | 'reviewed' | null
+  tags?: string[] | null // the household's own labels: "Everyday", "Precious"
 }
 
 export type BagEventKind = 'opened' | 'frozen' | 'thawed' | 'finished' | 'adjust'

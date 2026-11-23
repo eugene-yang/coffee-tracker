@@ -61,6 +61,14 @@
     inventory.filter = { ...inventory.filter, states: s.includes(key) ? s.filter((x) => x !== key) : [...s, key] }
   }
 
+  // Tags in use get their own chips; suggestions nobody used yet don't
+  const usedTags = $derived([...new Set(live.filter((v) => v.state !== 'finished').flatMap((v) => v.tags))].sort())
+
+  function toggleTagFilter(tag: string) {
+    const t = inventory.filter.tags
+    inventory.filter = { ...inventory.filter, tags: t.includes(tag) ? t.filter((x) => x !== tag) : [...t, tag] }
+  }
+
   function toggleFamily(id: string) {
     const f = inventory.filter.families
     inventory.filter = { ...inventory.filter, families: f.includes(id) ? f.filter((x) => x !== id) : [...f, id] }
@@ -139,6 +147,11 @@
       >Group: {GROUP_LABELS[inventory.group]}</button
     >
     <button class="chip" aria-expanded={menu === 'sort'} onclick={() => (menu = menu === 'sort' ? null : 'sort')}>Sort: {SORT_LABELS[inventory.sort]}</button>
+    {#each usedTags as t (t)}
+      <button class="chip" class:on={inventory.filter.tags.includes(t)} aria-pressed={inventory.filter.tags.includes(t)} onclick={() => toggleTagFilter(t)}
+        >#{t}</button
+      >
+    {/each}
     {#each STATE_CHIPS as c (c.key)}
       <button
         class="chip"
