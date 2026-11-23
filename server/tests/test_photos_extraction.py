@@ -67,6 +67,14 @@ def test_bad_uploads_are_rejected(client):
     assert client.get(f"/api/photos/{uuid.uuid4()}").status_code == 404
 
 
+def test_a_bag_still_being_photographed_waits(client, tmp_path):
+    bag, _ = new_bag_with_photos(client, n=1)
+    push(client, op("bag", bag, review_state="capturing"))
+    conn = db.connect(tmp_path / "data" / "coffee.db")
+    assert enqueue_ready(conn, settle_s=0) == []  # still on the extra-photos page
+    assert enqueue_ready(conn, settle_s=0, capture_s=0) == [bag]  # app closed there: read it anyway
+
+
 def test_extraction_waits_for_photos_to_settle_then_runs(client, tmp_path):
     bag, photo_ids = new_bag_with_photos(client, n=2)
     data_dir = tmp_path / "data"

@@ -128,19 +128,26 @@ def fake_extractor(images: list[str]) -> dict:
     }
 
 
-def enqueue_ready(conn: sqlite3.Connection, settle_s: int) -> list[str]:
-    """Queue an extraction for bags needing review whose uploaded photos have settled."""
-    cutoff = (datetime.now(UTC) - timedelta(seconds=settle_s)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+def enqueue_ready(conn: sqlite3.Connection, settle_s: int, capture_s: int = 300) -> list[str]:
+    """Queue an extraction for bags needing review whose uploaded photos have settled.
+
+    A bag still on the phone's "add the back / sticker" page is 'capturing': it waits until the
+    person presses Done (it becomes 'needs_review'), or capture_s after its last photo in case the
+    app was closed on that page, so every photo of the bag goes into the one prompt.
+    """
+    def ago(s: int) -> str:
+        return (datetime.now(UTC) - timedelta(seconds=s)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
     rows = conn.execute(
         """
         SELECT b.id FROM bag b
         JOIN photo p ON p.bag_id = b.id AND p.deleted_at IS NULL AND p.uploaded IS NOT NULL
         LEFT JOIN extraction e ON e.id = b.id
-        WHERE b.review_state = 'needs_review' AND b.deleted_at IS NULL AND e.id IS NULL
+        WHERE b.review_state IN ('needs_review', 'capturing') AND b.deleted_at IS NULL AND e.id IS NULL
         GROUP BY b.id
-        HAVING MAX(p.uploaded) <= ?
+        HAVING MAX(p.uploaded) <= CASE WHEN b.review_state = 'capturing' THEN ? ELSE ? END
         """,
-        (cutoff,),
+        (ago(capture_s), ago(settle_s)),
     ).fetchall()
     queued = [r["id"] for r in rows]
     for bag_id in queued:

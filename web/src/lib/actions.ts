@@ -17,11 +17,14 @@ export const MAX_PHOTOS_PER_BAG = 3
  * one pick; the back or sticker is added afterwards). A bag that goes straight into the freezer
  * gets its "frozen" event now, so freezer time doesn't age it. Returns the new bag ids in order.
  */
-export async function createBags(files: Blob[], opts: { frozen: boolean; userId: string | null }): Promise<string[]> {
+export async function createBags(
+  files: Blob[],
+  opts: { frozen: boolean; userId: string | null; capturing?: boolean },
+): Promise<string[]> {
   const ids: string[] = []
   for (const file of files) {
     const bagId = uuidv7()
-    await mutate('bag', bagId, { review_state: 'needs_review' })
+    await mutate('bag', bagId, { review_state: opts.capturing ? 'capturing' : 'needs_review' })
     await addPhoto(bagId, file, 0)
     if (opts.frozen) await addBagEvent(bagId, 'frozen', opts.userId)
     ids.push(bagId)
@@ -51,6 +54,12 @@ export async function toggleTag(bagId: string, tag: string): Promise<void> {
 
 export function undoBagEvent(eventId: string): Promise<unknown> {
   return remove('bag_event', eventId)
+}
+
+/** Off the extra-photos page: the server may read the label now (a no-op for any other bag). */
+export async function readLabelNow(bagId: string): Promise<void> {
+  const row = (await getRow('bag', bagId)) as Bag | undefined
+  if (row?.review_state === 'capturing') await mutate('bag', bagId, { review_state: 'needs_review' })
 }
 
 export function retryExtraction(bagId: string): Promise<unknown> {

@@ -23,10 +23,11 @@ test('capture a bag, review the label, browse and search on phone and station', 
   // next steps in the toast
   await page.getByRole('link', { name: 'Inventory', exact: true }).click()
   await page.getByLabel('Add bags from photos').setInputFiles(BAG_PHOTO)
+  await expect(page).toHaveURL(/\/capture\//)
+  await page.getByRole('button', { name: 'Done' }).click()
   await expect(page).toHaveURL(/\/inventory$/)
   const toast = page.getByRole('status')
   await expect(toast).toContainText('Bag added · reading the label…')
-  await expect(toast.getByLabel('+ Photo')).toBeAttached()
   await expect(toast.getByLabel('Add another')).toBeAttached()
   // Filled in from the label, badged until someone confirms
   await page.locator('button.bag', { hasText: 'Kii AA' }).filter({ hasText: 'Review' }).first().click({ timeout: 30_000 })
@@ -135,6 +136,7 @@ test('capture a bag, review the label, browse and search on phone and station', 
   // Offline capture on the phone: saved locally, uploaded when back online
   await phone.setOffline(true)
   await page.getByLabel('Add bags from photos').setInputFiles(BAG_PHOTO)
+  await page.getByRole('button', { name: 'Done' }).click()
   await expect(page).toHaveURL(/\/inventory$/)
   await expect(page.getByRole('heading', { name: 'Needs review (1)' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Saved on this device/ })).toBeVisible()
@@ -197,10 +199,12 @@ test('phone: add several bags in one pick onto the shelf; the page frame never s
 
   // One photo: more of the same bag can follow, up to three
   await page.getByLabel('Add bags from photos').setInputFiles(BAG_PHOTO)
+  await expect(page).toHaveURL(/\/capture\//)
+  await page.getByLabel('Add from photos').setInputFiles([BAG_PHOTO, BAG_PHOTO, BAG_PHOTO]) // only two more fit
+  await expect(page.locator('.shot')).toHaveCount(3)
+  await expect(page.getByLabel('Add from photos')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Done' }).click()
   await expect(page).toHaveURL(/\/inventory$/)
-  await page.getByRole('status').getByLabel('+ Photo').setInputFiles([BAG_PHOTO, BAG_PHOTO, BAG_PHOTO]) // only two more fit
-  await expect(page.getByRole('status')).toContainText('Photo added')
-  await expect(page.getByRole('status').getByLabel('+ Photo')).toHaveCount(0) // full: three photos
   await expect(page.getByRole('status').getByLabel('Add another')).toBeAttached()
 
   // On the shelf: no "frozen" event was recorded for any of the three

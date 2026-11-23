@@ -141,7 +141,7 @@ export function buildBagViews(rows: InventoryRows, opts: InventoryOptions): BagV
     const gramsLeft = bag.weight_g == null ? null : Math.max(0, bag.weight_g - (opts.usedG?.get(bag.id) ?? 0) + adjustG)
     const dose = opts.lastDoseG?.get(bag.id) ?? opts.doseG
     const cupsLeft = gramsLeft == null ? null : Math.floor(gramsLeft / dose)
-    const needsReview = bag.review_state === 'needs_review'
+    const needsReview = bag.review_state === 'needs_review' || bag.review_state === 'capturing'
     const flavorTags = coffee?.flavor_tags ?? []
 
     return {

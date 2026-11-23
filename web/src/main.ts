@@ -17,7 +17,7 @@ startSync()
 startAutofill()
 refreshPushOwner(device.userId)
 syncFasterWhile(() =>
-  bags.rows.some((b) => b.review_state === 'needs_review' && !['done', 'error'].includes(extractions.get(b.id)?.status ?? '')),
+  bags.rows.some((b) => (b.review_state === 'needs_review' || b.review_state === 'capturing') && !['done', 'error'].includes(extractions.get(b.id)?.status ?? '')),
 )
 
 export default mount(App, { target: document.getElementById('app')! })
