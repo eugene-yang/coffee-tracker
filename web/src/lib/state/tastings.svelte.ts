@@ -5,6 +5,7 @@ import { cycleBand, minutesSince, overallLabel, pendingCups, pendingTastings, to
 import { DEFAULT_TEMP_BANDS, TEMP_BANDS_SETTING, suggestTempBand, type TempBand, type TempBandThresholds } from '../domain/tempBand'
 import type { Brew, Tasting } from '../domain/types'
 import { brews, dismissals, settingValue, tastings, users } from './live.svelte'
+import { navigate } from './router.svelte'
 import { showToast } from './toast.svelte'
 
 export const TASTING_SCHEMA_VERSION = 1
@@ -139,7 +140,17 @@ export function rateLink(brewId: string, userId: string, tastingId?: string): st
   return `/rate/${brewId}/${userId}${tastingId ? `/${tastingId}` : ''}`
 }
 
-/** Confirm whose rating it was, with undo (wrong person, wet-finger tap). */
-export function ratedToast(name: string, overall: number, undo: () => Promise<unknown>): void {
-  showToast(`${name ? `${name} · ` : ''}${'★'.repeat(overall)} ${overallLabel(overall)}`, () => void undo())
+/**
+ * Confirm whose rating it was, with undo (wrong person, wet-finger tap) and a way on to the detailed
+ * rating of the same tasting (profile, quality, flavors).
+ */
+export function ratedToast(
+  name: string,
+  overall: number,
+  rated: { id: string; undo: () => Promise<unknown> },
+  cup: { brewId: string; userId: string },
+): void {
+  showToast(`${name ? `${name} · ` : ''}${'★'.repeat(overall)} ${overallLabel(overall)}`, () => void rated.undo(), 8000, [
+    { label: 'Details', run: () => navigate(rateLink(cup.brewId, cup.userId, rated.id)) },
+  ])
 }

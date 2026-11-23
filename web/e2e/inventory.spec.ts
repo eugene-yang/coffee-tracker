@@ -19,21 +19,26 @@ test('capture a bag, review the label, browse and search on phone and station', 
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('button.person', { hasText: 'Ines' }).locator('.avatar')).toHaveText('🦊')
 
-  // One photo: the bag exists immediately, then its back / sticker can be added
+  // One photo: the bag exists immediately; back to the inventory while the label is read, with the
+  // next steps in the toast
   await page.getByRole('link', { name: 'Inventory', exact: true }).click()
   await page.getByLabel('Add bags from photos').setInputFiles(BAG_PHOTO)
-  await expect(page).toHaveURL(/\/capture\//)
-  await page.getByRole('button', { name: 'Done' }).click()
-  await expect(page).toHaveURL(/\/bag\//)
+  await expect(page).toHaveURL(/\/inventory$/)
+  const toast = page.getByRole('status')
+  await expect(toast).toContainText('Bag added · reading the label…')
+  await expect(toast.getByLabel('+ Photo')).toBeAttached()
+  await expect(toast.getByLabel('Add another')).toBeAttached()
+  // Filled in from the label, badged until someone confirms
+  await page.locator('button.bag', { hasText: 'Kii AA' }).filter({ hasText: 'Review' }).first().click({ timeout: 30_000 })
+  await page.getByRole('button', { name: /Filled in from the label/ }).click()
 
   // The label reader fills the form; fields read from the label are marked until checked
-  await expect(page.getByLabel('Roaster')).toHaveValue('Onyx Coffee Lab', { timeout: 30_000 })
+  await expect(page.getByRole('combobox', { name: /^Roaster Read/ })).toHaveValue('Onyx Coffee Lab', { timeout: 30_000 })
   await expect(page.getByLabel('Coffee')).toHaveValue('Kii AA')
   await expect(page.getByLabel('Roast date')).toHaveValue('2026-10-03')
   await expect(page.getByLabel('Weight (g)')).toHaveValue('250')
-  await expect(page.getByTitle('Read from the label — check it')).toHaveCount(4)
+  await expect(page.getByTitle('Read from the label — check it')).toHaveCount(11) // every field the fake label fills
   await page.getByLabel('Coffee').fill('Kii AA Top Lot') // a correction
-  await page.getByRole('button', { name: 'More details' }).click()
   await expect(page.getByLabel('Process')).toHaveValue('Washed') // alias → canonical
   // The form fits the phone: nothing scrolls sideways
   expect(await page.locator('main').evaluate((m) => m.scrollWidth - m.clientWidth)).toBeLessThanOrEqual(0)
@@ -116,8 +121,7 @@ test('capture a bag, review the label, browse and search on phone and station', 
   // Offline capture on the phone: saved locally, uploaded when back online
   await phone.setOffline(true)
   await page.getByLabel('Add bags from photos').setInputFiles(BAG_PHOTO)
-  await page.getByRole('button', { name: 'Done' }).click()
-  await page.getByRole('link', { name: 'Inventory', exact: true }).click()
+  await expect(page).toHaveURL(/\/inventory$/)
   await expect(page.getByRole('heading', { name: 'Needs review (1)' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Saved on this device/ })).toBeVisible()
   await phone.setOffline(false)
@@ -170,7 +174,7 @@ test('phone: add several bags in one pick onto the shelf; the page frame never s
       }),
   )
   await page.getByLabel('Add bags from photos').setInputFiles([BAG_PHOTO, BAG_PHOTO])
-  await expect(page.getByRole('status')).toContainText('Added 2 bags')
+  await expect(page.getByRole('status')).toContainText('2 bags added')
   await expect(page).toHaveURL(/\/inventory$/)
   await expect(badges).toHaveCount(badgedBefore + 2)
   // ...then they're filled in on the shelf, still badged for review
@@ -179,11 +183,11 @@ test('phone: add several bags in one pick onto the shelf; the page frame never s
 
   // One photo: more of the same bag can follow, up to three
   await page.getByLabel('Add bags from photos').setInputFiles(BAG_PHOTO)
-  await expect(page).toHaveURL(/\/capture\//)
-  await page.getByLabel('Add from photos').setInputFiles([BAG_PHOTO, BAG_PHOTO, BAG_PHOTO]) // only two more fit
-  await expect(page.locator('.shot')).toHaveCount(3)
-  await expect(page.getByLabel('Add from photos')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page).toHaveURL(/\/inventory$/)
+  await page.getByRole('status').getByLabel('+ Photo').setInputFiles([BAG_PHOTO, BAG_PHOTO, BAG_PHOTO]) // only two more fit
+  await expect(page.getByRole('status')).toContainText('Photo added')
+  await expect(page.getByRole('status').getByLabel('+ Photo')).toHaveCount(0) // full: three photos
+  await expect(page.getByRole('status').getByLabel('Add another')).toBeAttached()
 
   // On the shelf: no "frozen" event was recorded for any of the three
   const [added, events] = await page.evaluate(

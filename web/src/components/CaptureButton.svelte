@@ -1,17 +1,12 @@
 <script lang="ts">
-  import { createBags } from '../lib/actions'
-  import { DEFAULT_NEW_BAG_STATE, NEW_BAG_SETTING, type NewBagState } from '../lib/domain/inventory'
-  import { device } from '../lib/state/device.svelte'
-  import { settingValue } from '../lib/state/live.svelte'
-  import { navigate } from '../lib/state/router.svelte'
-  import { showToast } from '../lib/state/toast.svelte'
+  import { addBags } from '../lib/addBags'
 
   // compact: the header version, next to the page title
   let { compact = false }: { compact?: boolean } = $props()
   let busy = $state(false)
 
   // One button: iOS offers Photo Library · Take Photo · Choose Files from the same picker.
-  // One photo → add its back / sticker next; several → one bag each, reviewed from Needs review.
+  // One photo per bag; back and sticker photos are added from the toast that follows (+ Photo).
   async function onchange(e: Event) {
     const input = e.currentTarget as HTMLInputElement
     const files = [...(input.files ?? [])]
@@ -19,10 +14,7 @@
     if (!files.length) return
     busy = true
     try {
-      const frozen = settingValue<NewBagState>(NEW_BAG_SETTING, DEFAULT_NEW_BAG_STATE) === 'frozen'
-      const ids = await createBags(files, { frozen, userId: device.userId })
-      if (ids.length === 1) navigate(`/capture/${ids[0]}`)
-      else showToast(`Added ${ids.length} bags — review them under Needs review`)
+      await addBags(files)
     } finally {
       busy = false
     }

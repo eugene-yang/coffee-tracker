@@ -44,8 +44,8 @@
 
   async function rate(n: number) {
     if (!brew || !me) return
-    const { undo } = await tastingState.rate(brew, me.id, n)
-    ratedToast('', n, undo)
+    const rated = await tastingState.rate(brew, me.id, n)
+    ratedToast('', n, rated, { brewId: brew.id, userId: me.id })
   }
 
   function back() {
