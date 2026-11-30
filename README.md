@@ -12,7 +12,7 @@ phone layout and a station (tablet) layout; works offline and syncs with the hom
 ```
 server/   FastAPI + SQLite: sync API, serves the built frontend
 web/      Svelte 5 + Vite PWA: IndexedDB store, outbox, sync client
-deploy/   Docker Compose: app + Caddy (HTTPS via Cloudflare DNS-01), backup script
+deploy/   Docker Compose: one background container, backup and restore scripts
 tools/    extract_beans.py — label extraction eval harness (Ollama VLM)
 ```
 
@@ -51,38 +51,36 @@ and the published site is public (it contains only the app, no data).
 
 ## Deployment (home server)
 
-Everything stays on the LAN: Caddy gets a real Let's Encrypt certificate through a Cloudflare DNS
-challenge, so nothing has to be exposed to the internet and no device needs a custom certificate.
+One Docker container that runs in the background and comes back after a reboot. It uses host
+networking, so the app answers on the server's port 8000 (plain HTTP on the LAN) and reaches Ollama
+on `localhost`.
 
-1. **Cloudflare API token** — Cloudflare dashboard → My Profile → API Tokens → Create Token →
-   "Edit zone DNS" template, limited to your domain's zone.
-2. **Local DNS** — in UniFi Network, add a local DNS record `coffee.<your-domain>` → the server's
-   LAN IP. Optional fallback for devices that bypass the router's DNS (iCloud Private Relay,
-   Android Private DNS): a DNS-only (grey cloud) Cloudflare A record with the same LAN IP.
-3. **Configure** — `cp deploy/.env.example deploy/.env` and fill in `COFFEE_HOST`, `ACME_EMAIL`,
-   `CLOUDFLARE_API_TOKEN`.
-4. **Start** — `cd deploy && docker compose up -d --build`. Data lives in `./data` at the repo root
-   (override with `COFFEE_DATA`). The first start takes a minute while Caddy obtains the certificate:
-   `docker compose logs -f caddy`.
-5. **Install the app**
-   - iPhone / iPad: open `https://coffee.<your-domain>` in Safari → Share → Add to Home Screen.
-   - Android tablet: open it in Chrome (or another Chromium browser) → menu → Install app. For a
-     kiosk, use screen pinning or Fully Kiosk Browser.
-   - Open Settings in the app, add the people in the household, and pick who uses each device.
-   - Notifications ("How's the cup?" a few minutes after a brew you made): Settings →
-     Notifications → Turn on, on each phone. On iPhone this only works in the Home Screen app.
-     Use "Send a test" to check a device. The server makes its push key on first start
-     (`data/vapid_private.pem`); keep it, or every device has to turn notifications on again.
-6. **Backups** — `deploy/backup.sh` snapshots the database into `data/backups` (keeps 14) and copies
-   new photos and the push key next to it. Run it nightly from cron, e.g.
-   `30 3 * * * /path/to/coffee-tracker/deploy/backup.sh`, and copy `data/` off the machine as part of
-   your usual backups.
-7. **Restore** — `deploy/restore.sh` (newest snapshot) or `deploy/restore.sh coffee-YYYYMMDD-HHMMSS.db`.
+1. **Configure (optional)** — `cp deploy/.env.example deploy/.env` to change the port, the data
+   folder, the user the app runs as, or the Ollama model. The defaults need no `.env`.
+2. **Start** — `cd deploy && docker compose up -d --build`. Data lives in `./data` at the repo root
+   (override with `COFFEE_DATA`); the container runs as uid/gid 1000, so that folder should belong
+   to that user. Logs: `docker compose logs -f`. Status: `docker compose ps` (shows `healthy`).
+   Docker must start at boot (`sudo systemctl enable docker`).
+3. **Install the app** — open `http://<server>:8000` on each device and add it to the Home Screen
+   (Safari → Share → Add to Home Screen; Chrome → menu → Install app). Open Settings in the app, add
+   the people in the household, and pick who uses each device.
+4. **Backups** — `deploy/backup.sh` snapshots the database into `data/backups` (keeps 14). Run it
+   nightly from cron, e.g. `30 3 * * * /path/to/coffee-tracker/deploy/backup.sh`, and copy `data/`
+   off the machine as part of your usual backups. The server makes its push key on first start
+   (`data/vapid_private.pem`); keep it with the database.
+5. **Restore** — `deploy/restore.sh` (newest snapshot) or `deploy/restore.sh coffee-YYYYMMDD-HHMMSS.db`.
    It stops the app, keeps the current database as `coffee.db.before-restore-<time>`, restores the
    snapshot and any missing photos, and starts the app again. Each device then sends back anything
    newer it still has and pulls everything again on its next sync, so cups logged after the backup
    come back from the phones and the tablet. Only restore with this script: it is what tells devices
    that the server's history changed.
+6. **Stop / remove** — `docker compose stop` pauses it; `docker compose down` removes the container
+   (the data folder stays).
+
+Notifications ("How's the cup?") and installing as an offline app on iPhone need HTTPS, which browsers
+require for service workers and push. Over plain HTTP the app still works in the browser; for HTTPS
+put a reverse proxy with a certificate (Caddy, Nginx Proxy Manager, Tailscale Serve) in front of
+port 8000 and set `COFFEE_PUSH_SUBJECT` to a real `mailto:` contact.
 
 Label reading uses the Ollama instance on the server (`OLLAMA_HOST`, model `COFFEE_VLM_MODEL`, default
 `qwen3.5:4b`). If Ollama is down, bags are still added and the review screen offers a retry; set

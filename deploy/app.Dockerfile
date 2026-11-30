@@ -20,5 +20,6 @@ ENV PATH=/srv/venv/bin:$PATH \
     COFFEE_DATA_DIR=/data \
     COFFEE_WEB_DIR=/srv/web
 VOLUME /data
+ENV COFFEE_PORT=8000
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port \"$COFFEE_PORT\" --proxy-headers --forwarded-allow-ips '*'"]
