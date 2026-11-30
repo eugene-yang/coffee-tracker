@@ -1,43 +1,30 @@
 name: coffee
 
+# One container, running in the background and back after a reboot (restart: unless-stopped).
+# Host networking: the app answers on the server's port 8000 like a bare uvicorn would, and reaches
+# Ollama on localhost even though Ollama only listens on 127.0.0.1.
 services:
   app:
     build:
       context: ..
       dockerfile: deploy/app.Dockerfile
+    image: coffee-tracker:latest
     restart: unless-stopped
+    network_mode: host
+    # Run as the owner of the data folder so the database and photos stay editable outside Docker
+    user: "${COFFEE_UID:-1000}:${COFFEE_GID:-1000}"
     volumes:
       - ${COFFEE_DATA:-../data}:/data
     environment:
-      # Bag label reading; Ollama keeps running where it is
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      COFFEE_PORT: ${COFFEE_PORT:-8000}
+      # Bag label reading with the Ollama already running on the server
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://localhost:11434}
       COFFEE_VLM_MODEL: ${COFFEE_VLM_MODEL:-qwen3.5:4b}
       COFFEE_EXTRACTION: ${COFFEE_EXTRACTION:-on}
-      # Web Push contact the push services can reach (Apple requires a real one)
-      COFFEE_PUSH_SUBJECT: mailto:${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
-    extra_hosts:
-      - host.docker.internal:host-gateway
-
-  caddy:
-    build:
-      context: .
-      dockerfile: caddy.Dockerfile
-    restart: unless-stopped
-    depends_on:
-      - app
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      COFFEE_HOST: ${COFFEE_HOST:?set COFFEE_HOST in deploy/.env}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in deploy/.env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
+      COFFEE_PUSH: ${COFFEE_PUSH:-on}
+      COFFEE_PUSH_SUBJECT: ${COFFEE_PUSH_SUBJECT:-mailto:coffee@localhost}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"COFFEE_PORT\"]}/api/health', timeout=5)"]
+      interval: 1m
+      timeout: 10s
+      start_period: 20s
