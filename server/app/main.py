@@ -34,6 +34,7 @@ def create_app(
         model=os.environ.get("COFFEE_VLM_MODEL", "qwen3.5:4b"),
         settle_s=int(os.environ.get("COFFEE_EXTRACTION_SETTLE_S", "10")),
         poll_s=float(os.environ.get("COFFEE_EXTRACTION_POLL_S", "5")),
+        num_ctx=int(os.environ.get("COFFEE_VLM_NUM_CTX", "16384")),
     )
     if not cfg.host.startswith("http"):
         cfg.host = f"http://{cfg.host}"

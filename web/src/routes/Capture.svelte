@@ -1,13 +1,19 @@
 <script lang="ts">
   // After the first photo: add up to two more (back, sticker), then review
   import Photo from '../components/Photo.svelte'
-  import { MAX_PHOTOS_PER_BAG, addPhoto } from '../lib/actions'
+  import { onDestroy, untrack } from 'svelte'
+  import { MAX_PHOTOS_PER_BAG, addPhoto, readLabelNow } from '../lib/actions'
+  import { finishCapture } from '../lib/addBags'
   import { inventory } from '../lib/state/inventory.svelte'
-  import { replace, route } from '../lib/state/router.svelte'
+  import { route } from '../lib/state/router.svelte'
 
   const bagId = $derived(route.path.split('/')[2] ?? '')
   const view = $derived(inventory.byId.get(bagId))
   let busy = $state(false)
+
+  // Leaving any other way (back, a tab) also lets the server read the label
+  const leaving = untrack(() => bagId)
+  onDestroy(() => void readLabelNow(leaving))
 
   async function onchange(e: Event) {
     const input = e.currentTarget as HTMLInputElement
@@ -25,7 +31,7 @@
 </script>
 
 <div class="capture stack">
-  <p class="muted">Saved. Add the back or the roast-date sticker so the label reader sees everything.</p>
+  <p class="muted">Saved. Add the back or the roast-date sticker so the label reader sees everything — it starts when you press Done.</p>
   <div class="shots">
     {#each view?.photoIds ?? [] as pid (pid)}
       <span class="shot"><Photo id={pid} /></span>
@@ -43,7 +49,7 @@
       </label>
     </div>
   {/if}
-  <button class="primary done" onclick={() => replace(`/bag/${bagId}/review`)}>Done</button>
+  <button class="primary done" onclick={() => finishCapture(bagId)}>Done</button>
 </div>
 
 <style>

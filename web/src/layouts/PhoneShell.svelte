@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import ResumeBrew from '../components/ResumeBrew.svelte'
   import SyncDot from '../components/SyncDot.svelte'
+  import { header } from '../lib/state/header.svelte'
   import { href } from '../lib/state/router.svelte'
 
   let { section, children }: { section: string; children: Snippet } = $props()
@@ -19,7 +20,10 @@
 <div class="phone">
   <header>
     <h1>{title}</h1>
-    <SyncDot />
+    <div class="actions">
+      {#if header.actions}{@render header.actions()}{/if}
+      <SyncDot />
+    </div>
   </header>
   <ResumeBrew />
   <main data-scroll>{@render children()}</main>
@@ -48,12 +52,19 @@
   header {
     flex: none;
     display: flex;
+    gap: 12px;
     align-items: center;
     justify-content: space-between;
     padding: 12px 16px;
   }
   h1 {
     font-size: 28px;
+  }
+  .actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   main {
     flex: 1;

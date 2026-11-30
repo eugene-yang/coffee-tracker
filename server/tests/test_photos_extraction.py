@@ -67,6 +67,14 @@ def test_bad_uploads_are_rejected(client):
     assert client.get(f"/api/photos/{uuid.uuid4()}").status_code == 404
 
 
+def test_a_bag_still_being_photographed_waits(client, tmp_path):
+    bag, _ = new_bag_with_photos(client, n=1)
+    push(client, op("bag", bag, review_state="capturing"))
+    conn = db.connect(tmp_path / "data" / "coffee.db")
+    assert enqueue_ready(conn, settle_s=0) == []  # still on the extra-photos page
+    assert enqueue_ready(conn, settle_s=0, capture_s=0) == [bag]  # app closed there: read it anyway
+
+
 def test_extraction_waits_for_photos_to_settle_then_runs(client, tmp_path):
     bag, photo_ids = new_bag_with_photos(client, n=2)
     data_dir = tmp_path / "data"
@@ -112,3 +120,55 @@ def test_reviewed_bags_are_not_extracted(client, tmp_path):
     push(client, op("bag", bag, review_state="reviewed"))
     conn = db.connect(tmp_path / "data" / "coffee.db")
     assert enqueue_ready(conn, settle_s=0) == []
+
+
+def _fake_ollama(status: int, body: dict):
+    """Local HTTP server standing in for Ollama; returns (host, captured request payloads)."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    seen: list[dict] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            out = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_port}", seen, server
+
+
+def test_ollama_extractor_sends_context_size_for_multi_photo_bags():
+    import json
+
+    answer = {"message": {"content": json.dumps({"roaster": "Kii"})}}
+    host, seen, server = _fake_ollama(200, answer)
+    try:
+        extract = extraction.ollama_extractor(extraction.ExtractionConfig(host=host, num_ctx=12345))
+        assert extract(["aW1n", "aW1n"]) == {"roaster": "Kii"}
+    finally:
+        server.shutdown()
+    assert seen[0]["options"]["num_ctx"] == 12345
+    assert len(seen[0]["messages"][0]["images"]) == 2
+
+
+def test_ollama_extractor_reports_ollamas_error_message():
+    import pytest
+
+    host, _, server = _fake_ollama(400, {"error": "request (6186 tokens) exceeds the available context size (4096 tokens)"})
+    try:
+        extract = extraction.ollama_extractor(extraction.ExtractionConfig(host=host))
+        with pytest.raises(RuntimeError, match=r"Ollama HTTP 400: request \(6186 tokens\) exceeds"):
+            extract(["aW1n"])
+    finally:
+        server.shutdown()

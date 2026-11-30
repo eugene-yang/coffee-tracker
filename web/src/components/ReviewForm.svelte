@@ -5,12 +5,14 @@
     REVIEW_FIELDS,
     emptyForm,
     formFromCoffee,
+    labelRoaster,
     retryExtraction,
     saveReview,
     suggestionsFrom,
     type ReviewField,
   } from '../lib/actions'
   import { FLAVOR_FAMILIES, tagsFromNotes } from '../lib/domain/flavors'
+  import { normalize } from '../lib/domain/search'
   import type { BagView } from '../lib/domain/inventory'
   import { aliases, coffees, extractions, roasters } from '../lib/state/live.svelte'
   import { showToast } from '../lib/state/toast.svelte'
@@ -35,19 +37,30 @@
   const MORE = REVIEW_FIELDS.filter((f) => !PRIMARY.includes(f))
 
   const extraction = $derived(extractions.get(view.id))
-  const suggestions = $derived(suggestionsFrom(extraction, aliases.rows))
+  const suggestions = $derived(suggestionsFrom(extraction, aliases.rows, roasters.rows, coffees.rows))
+  // When the label's roaster was unified with an existing one, offer the other spelling: it may
+  // really be a different roaster (saving matches names exactly, so picking it makes a new one)
+  const roasterAlt = $derived.by(() => {
+    const read = labelRoaster(extraction)
+    const matched = suggestions.roaster
+    if (!read || !matched || normalize(read) === normalize(matched)) return null
+    return normalize(form.roaster.trim()) === normalize(read)
+      ? { value: matched, label: 'In your roasters' }
+      : { value: read, label: 'On the label' }
+  })
 
-  // Reviewed bags edit their saved values; new bags start blank and fill in as suggestions arrive.
+  // Bags with details (reviewed, or filled in from the label) edit their saved values; bags still
+  // waiting for the label start blank and fill in as suggestions arrive.
   // The form is seeded once per bag (the parent keys this component by bag id).
   const initial = untrack(() => ({
-    form: view.needsReview ? emptyForm() : formFromCoffee(view.coffee, view.roaster, view.bag),
+    form: view.bag.coffee_id ? formFromCoffee(view.coffee, view.roaster, view.bag) : emptyForm(),
     tags: view.coffee?.flavor_tags ?? null,
-    needsReview: view.needsReview,
+    blank: !view.bag.coffee_id,
   }))
   let form = $state(initial.form)
   let touched = $state(new Set<ReviewField>())
   let fromLabel = $state(new Set<ReviewField>())
-  let showMore = $state(!initial.needsReview)
+  let showMore = $state(!initial.blank)
   let tags = $state<string[] | null>(initial.tags)
   let saving = $state(false)
 
@@ -57,10 +70,10 @@
     untrack(() => {
       const next = new Set(fromLabel)
       for (const f of REVIEW_FIELDS) {
-        if (s[f] && !touched.has(f)) {
-          form[f] = s[f]!
-          next.add(f)
-        }
+        if (!s[f] || touched.has(f)) continue
+        if (!form[f]) form[f] = s[f]!
+        // Dot = still the label reader's value (auto-filled fields stay marked until confirmed)
+        if (normalize(form[f]) === normalize(s[f]!)) next.add(f)
       }
       fromLabel = next
     })
@@ -133,6 +146,13 @@
       <input type="number" inputmode="decimal" min="0" bind:value={form[f]} oninput={() => edit(f)} />
     {:else}
       <input type="text" list="opts-{f}" bind:value={form[f]} oninput={() => edit(f)} autocomplete="off" />
+      {#if f === 'roaster' && roasterAlt}
+        {@const alt = roasterAlt}
+        <span class="alt">
+          <span class="muted">{alt.label}: “{alt.value}”</span>
+          <button type="button" onclick={(e) => { e.preventDefault(); form.roaster = alt.value; edit('roaster') }}>Use this</button>
+        </span>
+      {/if}
       {#if options(f).length}
         <datalist id="opts-{f}">
           {#each options(f) as o (o)}<option value={o}></option>{/each}
@@ -192,10 +212,29 @@
 </div>
 
 <style>
+  .alt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .alt .muted {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .alt button {
+    flex: none;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
   .field {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
   }
   .label {
     font-size: 14px;
@@ -219,6 +258,18 @@
     border: 1px solid var(--border);
     background: var(--surface);
     width: 100%;
+    min-width: 0;
+  }
+  /* iOS Safari gives date inputs a fixed intrinsic width that ignores width: 100% and pushes the
+     page sideways; without native appearance it sizes like the other fields */
+  input[type='date'] {
+    display: block;
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+  }
+  input[type='date']::-webkit-date-and-time-value {
+    text-align: left;
   }
   .status {
     display: flex;

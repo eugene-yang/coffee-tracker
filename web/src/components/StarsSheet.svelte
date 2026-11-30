@@ -25,8 +25,8 @@
   onDestroy(() => clearTimeout(closing))
 
   async function rate(n: number) {
-    const { undo } = await tastingState.rate(brew, userId, n)
-    ratedToast(user?.name ?? '', n, undo)
+    const rated = await tastingState.rate(brew, userId, n)
+    ratedToast(user?.name ?? '', n, rated, { brewId: brew.id, userId })
     clearTimeout(closing)
     closing = setTimeout(onclose, 1500)
   }

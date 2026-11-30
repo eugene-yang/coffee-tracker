@@ -2,6 +2,7 @@
   // A bag: brew it first, then its state, its whole brew + rating history and the label details.
   // Editing the details (or reviewing a new bag's label) is a separate step.
   import BagActions from '../components/BagActions.svelte'
+  import BagTags from '../components/BagTags.svelte'
   import BagHistory from '../components/BagHistory.svelte'
   import ConfirmDialog from '../components/ConfirmDialog.svelte'
   import FreshnessBar from '../components/FreshnessBar.svelte'
@@ -113,8 +114,13 @@
       </div>
       {#if view.needsReview}
         <button class="card review" onclick={() => (editing = true)}>
-          <strong>Label details need a check</strong>
-          <span class="muted">Brewable already — review when you have a minute ›</span>
+          {#if view.bag.coffee_id}
+            <strong>Filled in from the label</strong>
+            <span class="muted">Check the details and confirm when you have a minute ›</span>
+          {:else}
+            <strong>Label details need a check</strong>
+            <span class="muted">Brewable already — review when you have a minute ›</span>
+          {/if}
         </button>
       {/if}
       {#if view.state !== 'finished'}
@@ -128,6 +134,7 @@
         <p class="amount">{view.lastCup ? 'Last cup' : `~${view.cupsLeft} cups`} · {Math.round(view.gramsLeft)} g left</p>
       {/if}
       <BagActions {view} />
+      <BagTags {view} />
 
       <BagHistory bagId={view.id} />
 

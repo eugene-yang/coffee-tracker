@@ -21,9 +21,9 @@
   const showStars = $derived(p.state === 'new' || again)
 
   async function rate(n: number) {
-    const { undo } = await tastingState.rate(p.brew, p.userId, n)
+    const rated = await tastingState.rate(p.brew, p.userId, n)
     again = false
-    ratedToast('', n, undo)
+    ratedToast('', n, rated, { brewId: p.brew.id, userId: p.userId })
   }
 </script>
 

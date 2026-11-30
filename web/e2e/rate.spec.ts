@@ -70,6 +70,13 @@ test('rating: anyone rates any cup, every tap a new rating, explicit edit, no co
   await expect(warm).toContainText('Memorable · Warm')
   await expect(warm).toContainText('2 ratings')
 
+  // The toast leads on to the detailed rating of the cup just rated
+  await page.getByRole('status').getByRole('button', { name: 'Details' }).click()
+  await expect(page).toHaveURL(/\/rate\/br-warm\/u-ana\/.+/)
+  await expect(page.getByRole('radiogroup', { name: 'Overall' }).getByRole('radio', { name: '5 stars: Memorable' })).toHaveAttribute('aria-checked', 'true')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/$/)
+
   // Edit is explicit: profile, flavors (roaster notes as confirm chips), note — and no compass
   await warm.getByRole('link', { name: 'Edit' }).click()
   await expect(page).toHaveURL(/\/rate\/br-warm\/u-ana\/.+/)

@@ -6,9 +6,11 @@ settled; results are written to the synced `extraction` row and never touch `cof
 
 import asyncio
 import base64
+import contextlib
 import json
 import logging
 import sqlite3
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -75,6 +77,8 @@ class ExtractionConfig:
     timeout_s: int = 300
     settle_s: int = 10  # wait for the rest of a bag's photos before extracting
     poll_s: float = 5.0
+    # Ollama's default context (4096) holds only one 2000px photo (~3k tokens each); bags have up to 3
+    num_ctx: int = 16384
 
 
 def ollama_extractor(cfg: ExtractionConfig) -> Extractor:
@@ -85,15 +89,22 @@ def ollama_extractor(cfg: ExtractionConfig) -> Extractor:
             "format": SCHEMA,
             "stream": False,
             "think": False,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_ctx": cfg.num_ctx},
         }
         req = urllib.request.Request(
             f"{cfg.host.rstrip('/')}/api/chat",
             data=json.dumps(payload).encode(),
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=cfg.timeout_s) as resp:
-            body = json.load(resp)
+        try:
+            with urllib.request.urlopen(req, timeout=cfg.timeout_s) as resp:
+                body = json.load(resp)
+        except urllib.error.HTTPError as e:
+            # Ollama explains rejections in the body ({"error": "..."}); keep that instead of "Bad Request"
+            detail = e.read().decode(errors="replace")
+            with contextlib.suppress(ValueError, AttributeError):
+                detail = json.loads(detail).get("error") or detail
+            raise RuntimeError(f"Ollama HTTP {e.code}: {detail.strip()[:300]}") from e
         return json.loads(body["message"]["content"])
 
     return extract
@@ -117,19 +128,26 @@ def fake_extractor(images: list[str]) -> dict:
     }
 
 
-def enqueue_ready(conn: sqlite3.Connection, settle_s: int) -> list[str]:
-    """Queue an extraction for bags needing review whose uploaded photos have settled."""
-    cutoff = (datetime.now(UTC) - timedelta(seconds=settle_s)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+def enqueue_ready(conn: sqlite3.Connection, settle_s: int, capture_s: int = 300) -> list[str]:
+    """Queue an extraction for bags needing review whose uploaded photos have settled.
+
+    A bag still on the phone's "add the back / sticker" page is 'capturing': it waits until the
+    person presses Done (it becomes 'needs_review'), or capture_s after its last photo in case the
+    app was closed on that page, so every photo of the bag goes into the one prompt.
+    """
+    def ago(s: int) -> str:
+        return (datetime.now(UTC) - timedelta(seconds=s)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
     rows = conn.execute(
         """
         SELECT b.id FROM bag b
         JOIN photo p ON p.bag_id = b.id AND p.deleted_at IS NULL AND p.uploaded IS NOT NULL
         LEFT JOIN extraction e ON e.id = b.id
-        WHERE b.review_state = 'needs_review' AND b.deleted_at IS NULL AND e.id IS NULL
+        WHERE b.review_state IN ('needs_review', 'capturing') AND b.deleted_at IS NULL AND e.id IS NULL
         GROUP BY b.id
-        HAVING MAX(p.uploaded) <= ?
+        HAVING MAX(p.uploaded) <= CASE WHEN b.review_state = 'capturing' THEN ? ELSE ? END
         """,
-        (cutoff,),
+        (ago(capture_s), ago(settle_s)),
     ).fetchall()
     queued = [r["id"] for r in rows]
     for bag_id in queued:
