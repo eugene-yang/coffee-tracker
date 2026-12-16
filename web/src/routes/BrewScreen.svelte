@@ -157,7 +157,7 @@
   <div class="stack saved">
     <h2>Saved</h2>
     <p class="big">{view.title}</p>
-    <p class="muted">Rate it once it has cooled a little — it waits {layout === 'station' ? 'in the strip under the beans' : 'on Home'}.</p>
+    <p class="muted">{layout === 'station' ? 'Rate it on your phone once it has cooled a little — it waits on Home there.' : 'Rate it once it has cooled a little — it waits on Home.'}</p>
     <a class="see" href={href(brewLink(saved.id))}>See this brew ›</a>
     {#if lastEspresso}
       <button class="primary huge" onclick={pullAnother}>Pull another</button>

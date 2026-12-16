@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import Avatar from '../components/Avatar.svelte'
+  import Battery from '../components/Battery.svelte'
   import SyncDot from '../components/SyncDot.svelte'
   import IdleScreen from '../components/IdleScreen.svelte'
   import ResumeBrew from '../components/ResumeBrew.svelte'
@@ -26,6 +27,7 @@
       <a href={href('/')} class:active={!inSettings}>Inventory</a>
       <a href={href('/settings')} class:active={inSettings}>Settings</a>
     </nav>
+    <Battery />
     <SyncDot />
   </header>
 

@@ -4,7 +4,6 @@
   import CaptureButton from '../components/CaptureButton.svelte'
   import FilterSheet from '../components/FilterSheet.svelte'
   import BrewShortcut from '../components/BrewShortcut.svelte'
-  import PendingStrip from '../components/PendingStrip.svelte'
   import { shortcutsFor } from '../lib/state/shortcuts.svelte'
   import { FLAVOR_FAMILIES } from '../lib/domain/flavors'
   import { GROUP_LABELS, SORT_LABELS, groupViews, type BagView, type GroupKey, type SortKey } from '../lib/domain/inventory'
@@ -45,7 +44,7 @@
       : [],
   )
 
-  // Browsing: sections by status ("brew next"), origin, roaster or roast; or one flat list
+  // Browsing: sections by status, origin, roaster or roast; or one flat list
   const sections = $derived(groupViews(live, inventory.group, inventory.sort, layout))
 
   // Bags on hand (finished ones don't count), and how many the filters leave
@@ -248,7 +247,6 @@
         <p class="muted">No bags match these filters.</p>
       {/if}
     {/if}
-    {#if layout === 'station'}<PendingStrip />{/if}
   </div>
 
   {#if layout === 'station' && selectedId && inventory.byId.get(selectedId)}

@@ -54,7 +54,7 @@ Multiple people share one inventory; each has their own tastings and preferences
   - Station: **who's brewing** is a sticky avatar in the header (keeps the last brewer; tap to switch, +2 taps), shown large on the idle screen so a wrong attribution is obvious; editable on the brew afterwards
 - A brew has one brewer; **anyone can rate any cup** — no "who's drinking" step, so one brew can collect ratings from several people
   - Every recent cup is on each person's pending list; the push reminder goes to the brewer only
-  - On the station, each recent cup shows everyone's avatar (with their latest stars) in the pending strip; tap one → stars sheet with that person's name at 32px, closes 1.5 s after a tap, with undo
+  - Rating is a phone thing: the station has no pending strip; a cup can still be rated there by hand (bag panel → the brew → stars)
 - No brewing or rating until the device has a person (phone: Settings; station: Who's brewing)
 - **Brew again** defaults to the current user's last brew for this bag × brewer (older brews without a brewer match by method), falls back to anyone's
 - Push subscriptions are per user × device

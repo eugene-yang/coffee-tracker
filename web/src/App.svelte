@@ -14,7 +14,7 @@
   import BrewScreen from './routes/BrewScreen.svelte'
   import BrewDetail from './routes/BrewDetail.svelte'
   import Rate from './routes/Rate.svelte'
-  import { currentLayout } from './lib/state/device.svelte'
+  import { currentLayout, currentTheme } from './lib/state/device.svelte'
   import { replace, route } from './lib/state/router.svelte'
 
   // Registers the service worker; autoUpdate swaps in new versions on next load
@@ -22,6 +22,16 @@
 
   const layout = $derived(currentLayout())
   const section = $derived(route.path.split('/')[1] || 'home')
+
+  // Light or dark on <html>; "system" leaves it to prefers-color-scheme
+  const theme = $derived(currentTheme())
+  $effect(() => {
+    const root = document.documentElement
+    if (theme === 'system') delete root.dataset.theme
+    else root.dataset.theme = theme
+    const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121212' : '#f7f5f2')
+  })
 
   // The Brew tab is gone: brews start from a bag or Brew again; old /brew links land on Home
   $effect(() => {

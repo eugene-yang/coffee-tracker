@@ -41,9 +41,8 @@
   }
 }
 
-/* The station is always dark (LCD in a kitchen) with POS-sized targets */
-:root[data-theme='dark'],
-.station {
+/* Dark when picked on this device; the station picks it by default (see currentTheme) */
+:root[data-theme='dark'] {
   --bg: #121212;
   --surface: #1c1c1c;
   --surface-2: #262626;
@@ -58,6 +57,7 @@
   --danger: #e07a70;
 }
 
+/* POS-sized targets on the station */
 .station {
   --tap: 72px;
   font-size: 18px;

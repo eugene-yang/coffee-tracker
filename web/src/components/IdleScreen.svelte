@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Station attract screen after 2 minutes idle: clock + current brewer. The first tap only wakes it.
+  // Station attract screen after 2 minutes idle: clock + current brewer (+ battery, when known). The first tap only wakes it.
   import { onDestroy, onMount } from 'svelte'
   import Avatar from './Avatar.svelte'
+  import Battery from './Battery.svelte'
   import { brewState } from '../lib/state/brew.svelte'
   import { device } from '../lib/state/device.svelte'
   import { users } from '../lib/state/live.svelte'
@@ -48,6 +49,7 @@
 {#if idle}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="idle" role="button" tabindex="0" aria-label="Tap to start" onpointerdown={(e) => e.stopPropagation()} onclick={wake} onkeydown={wake}>
+    <div class="corner"><Battery size="large" /></div>
     <div class="time">{clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
     <div class="who">
       <Avatar user={brewer} size={72} />
@@ -70,6 +72,15 @@
     gap: 24px;
     background: #0b0b0b;
     color: #bdbdbd;
+  }
+  /* The idle screen stays dark whatever the theme, so the battery gets dark-screen colors */
+  .corner {
+    position: absolute;
+    top: 20px;
+    right: 28px;
+    --text-muted: #8a8a8a;
+    --bg: #0b0b0b;
+    --danger: #e07a70;
   }
   .time {
     font-size: 128px;
