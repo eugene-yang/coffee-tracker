@@ -22,6 +22,7 @@ def create_app(
     data_dir: Path | None = None,
     web_dir: Path | None = None,
     extractor: extraction.Extractor | None = None,
+    translator: extraction.Translator | None = None,
     extraction_config: extraction.ExtractionConfig | None = None,
     push_sender: push.Sender | None = None,
 ) -> FastAPI:
@@ -42,6 +43,9 @@ def create_app(
     mode = os.environ.get("COFFEE_EXTRACTION", "on")
     if extractor is None and mode == "fake":
         extractor, cfg.model = extraction.fake_extractor, "fake"
+    # Labels not in English are translated with the same Ollama model (the fake label is English already)
+    if translator is None and extractor is None and os.environ.get("COFFEE_TRANSLATE", "on") != "off":
+        translator = extraction.ollama_translator(cfg)
     worker_enabled = extractor is not None or mode != "off"
     # COFFEE_PUSH=off stops sending reminders (subscriptions are still accepted)
     push_enabled = os.environ.get("COFFEE_PUSH", "on") != "off"
@@ -66,7 +70,7 @@ def create_app(
         tasks = []
         if worker_enabled:
             tasks.append(asyncio.create_task(
-                extraction.run_worker(db_path, photo_dir, extractor or extraction.ollama_extractor(cfg), cfg)
+                extraction.run_worker(db_path, photo_dir, extractor or extraction.ollama_extractor(cfg), cfg, translator)
             ))
         if push_enabled:
             tasks.append(asyncio.create_task(push.run_worker(db_path, keys["sender"])))

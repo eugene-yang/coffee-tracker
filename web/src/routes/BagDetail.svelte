@@ -8,7 +8,7 @@
   import FreshnessBar from '../components/FreshnessBar.svelte'
   import Photo from '../components/Photo.svelte'
   import ReviewForm from '../components/ReviewForm.svelte'
-  import { MAX_PHOTOS_PER_BAG, addPhoto } from '../lib/actions'
+  import { MAX_PHOTOS_PER_BAG, addPhoto, rereadLabel, retryExtraction } from '../lib/actions'
   import { cascadeSentence } from '../lib/domain/deletes'
   import { bagDeletion, deleteWithUndo } from '../lib/state/deletes.svelte'
   import { brewAgainSource, brewerLabel, paramSummary, paramsOf } from '../lib/domain/brew'
@@ -16,7 +16,7 @@
   import { brewState } from '../lib/state/brew.svelte'
   import { device } from '../lib/state/device.svelte'
   import { inventory } from '../lib/state/inventory.svelte'
-  import { bags, brewers, brews } from '../lib/state/live.svelte'
+  import { bags, brewers, brews, extractions } from '../lib/state/live.svelte'
   import { href, navigate, replace, route } from '../lib/state/router.svelte'
 
   const id = $derived(route.path.split('/')[2] ?? '')
@@ -28,6 +28,9 @@
     if (route.path.endsWith('/review')) replace(`/bag/${id}`)
   }
   let zoomed = $state<string | null>(null)
+  // "Read again": the label goes back to the reader (and is translated); the new reading replaces the details
+  const reread = $derived(view ? extractions.get(view.id) : undefined)
+  const rereading = $derived(!!reread?.reread_at && reread.status !== 'error')
   const again = $derived(view ? brewAgainSource(brews.rows, view.id, device.userId) : undefined)
 
   function brew() {
@@ -141,8 +144,21 @@
       <section class="stack">
         <div class="row details-head">
           <h2>Details</h2>
-          <button onclick={() => (editing = true)}>Edit</button>
+          <div class="row head-actions">
+            {#if view.photoIds.length}
+              <button disabled={rereading} onclick={() => rereadLabel(view.id)}>{rereading ? 'Reading…' : 'Read label again'}</button>
+            {/if}
+            <button onclick={() => (editing = true)}>Edit</button>
+          </div>
         </div>
+        {#if rereading}
+          <p class="muted reread">Reading the label again — the details below update when it’s done.</p>
+        {:else if reread?.reread_at && reread.status === 'error'}
+          <div class="row reread">
+            <span class="muted">Couldn’t read the label{reread.error ? ` (${reread.error})` : ''}.</span>
+            <button onclick={() => retryExtraction(view.id)}>Retry</button>
+          </div>
+        {/if}
         {@render photos()}
         {#if view.flavorTags.length}
           <div class="tags">
@@ -296,5 +312,12 @@
   }
   .cancel {
     min-height: 40px;
+  }
+  .head-actions {
+    gap: 8px;
+  }
+  .reread {
+    font-size: 14px;
+    justify-content: space-between;
   }
 </style>

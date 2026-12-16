@@ -10,3 +10,7 @@ web/playwright-report
 server/.e2e-data
 data
 deploy/.env
+
+# Live data: never part of an image
+data
+server/data

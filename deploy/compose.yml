@@ -21,6 +21,7 @@ services:
       OLLAMA_HOST: ${OLLAMA_HOST:-http://localhost:11434}
       COFFEE_VLM_MODEL: ${COFFEE_VLM_MODEL:-qwen3.5:4b}
       COFFEE_EXTRACTION: ${COFFEE_EXTRACTION:-on}
+      COFFEE_TRANSLATE: ${COFFEE_TRANSLATE:-on}
       COFFEE_PUSH: ${COFFEE_PUSH:-on}
       COFFEE_PUSH_SUBJECT: ${COFFEE_PUSH_SUBJECT:-mailto:coffee@localhost}
     healthcheck:
@@ -28,3 +29,27 @@ services:
       interval: 1m
       timeout: 10s
       start_period: 20s
+
+  # HTTPS for the installed app (iPhone needs it to work offline, and for notifications): Caddy on
+  # ports 443/80 with a Let's Encrypt certificate for COFFEE_DOMAIN, proving the domain through
+  # Cloudflare DNS. Off unless deploy/.env has COMPOSE_PROFILES=https.
+  caddy:
+    profiles: [https]
+    build:
+      context: ..
+      dockerfile: deploy/caddy.Dockerfile
+    image: coffee-caddy:latest
+    restart: unless-stopped
+    network_mode: host
+    depends_on: [app]
+    environment:
+      COFFEE_DOMAIN: ${COFFEE_DOMAIN:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      COFFEE_PORT: ${COFFEE_PORT:-8000}
+    volumes:
+      - caddy_data:/data   # certificates; kept across rebuilds so Let's Encrypt isn't asked again
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
