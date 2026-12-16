@@ -1,0 +1,11 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <ellipse class="sh" cx="128" cy="214" rx="78" ry="9"/>
+  <path class="a" d="M92 182h72v20c0 4-3 7-7 7h-58c-4 0-7-3-7-7z"/>
+  <path class="s" d="M92 182h72v20c0 4-3 7-7 7h-58c-4 0-7-3-7-7z"/>
+  <path class="a" d="M30 96Q34 104 40 108L84 184h88L216 108Q222 104 226 96z"/>
+  <ellipse class="in" cx="128" cy="96" rx="98" ry="12"/>
+  <path class="s thin" d="M36 100L87 184M53 104L94 184M79 106L106 184M111 108L120 184M145 108L136 184M177 106L150 184M203 104L162 184M220 100L169 184"/>
+  <path class="h" d="M50 112l8 2 34 64h-7z"/>
+  <path class="s" d="M30 96Q34 104 40 108L84 184h88L216 108Q222 104 226 96"/>
+  <ellipse class="s" cx="128" cy="96" rx="98" ry="12" fill="none"/>
+</svg>

@@ -23,7 +23,7 @@ async function serverTastings(request: APIRequestContext, brewId: string, userId
   return rows.filter((r) => r.table === 'tasting' && r.row.brew_id === brewId && r.row.taster_id === userId).map((r) => r.row as TastingRow)
 }
 
-test('rating: anyone rates any cup, every tap a new rating, explicit edit, no compass; Tastings tab; station strip and sheet', async ({ browser, request }) => {
+test('rating: anyone rates any cup, every tap a new rating, explicit edit, no compass; Tastings tab; rate by hand on the station', async ({ browser, request }) => {
   const bag = (key: string, name: string, extra: Record<string, unknown> = {}) => [
     op('coffee', `c-${key}`, { name, origin: 'Kenya', process: 'Washed', ...extra }),
     op('bag', `b-${key}`, { coffee_id: `c-${key}`, roast_date: '2026-10-01', weight_g: 250, review_state: 'reviewed' }),
@@ -145,26 +145,25 @@ test('rating: anyone rates any cup, every tap a new rating, explicit edit, no co
   await expect(page.getByRole('button', { name: /^Brew again/ })).toContainText('Pour-over · 15 g · 250 g')
   await phone.close()
 
-  // ---- Station (Bo): one card per cup with everyone's avatars; the sheet rates as that person, with undo
+  // ---- Station (Bo): no tasting strip (rating is a phone thing); a cup can still be rated by hand,
+  // from the bag panel's history to the brew
   const station = await browser.newContext({ viewport: { width: 1024, height: 600 } })
   await station.addInitScript(() => localStorage.setItem('coffee.userId', 'u-bo'))
   const tablet = await station.newPage()
   await tablet.goto('/')
-  const strip = tablet.getByRole('region', { name: 'Pending tastings' })
-  const cup = strip.getByRole('group', { name: 'Cup: Warm Kii' })
-  await expect(cup.getByRole('button', { name: 'Rate Warm Kii as Ana' })).toContainText('★5')
-  await cup.getByRole('button', { name: 'Rate Warm Kii as Bo' }).click()
-  const sheet = tablet.getByRole('dialog', { name: "Bo's rating" })
-  await expect(sheet.getByText('Bo', { exact: true })).toBeVisible()
-  await sheet.getByRole('radio', { name: '3 stars: Good' }).click()
-  await expect(tablet.getByRole('status')).toContainText('Bo · ★★★ Good')
+  await tablet.locator('button.bag', { hasText: 'Warm Kii' }).click()
+  await expect(tablet.getByRole('region', { name: 'Pending tastings' })).toHaveCount(0)
+  const panel = tablet.getByRole('complementary', { name: 'Bag details' })
+  await panel.getByRole('region', { name: 'Brews and ratings' }).locator('a.text').first().click()
+  await expect(tablet).toHaveURL(/\/brews\/br-warm$/)
+  const stars = tablet.getByRole('region', { name: 'Rate this cup' })
+  await stars.getByRole('radio', { name: '3 stars: Good' }).click()
+  await expect(tablet.getByRole('status')).toContainText('★★★ Good')
   await tablet.getByRole('button', { name: 'Undo' }).click()
-  await expect(cup.getByRole('button', { name: 'Rate Warm Kii as Bo' })).toContainText('Rate')
-  await cup.getByRole('button', { name: 'Rate Warm Kii as Bo' }).click()
-  await tablet.getByRole('dialog', { name: "Bo's rating" }).getByRole('radio', { name: '5 stars: Memorable' }).click()
-  await expect(tablet.getByRole('status')).toContainText('Bo · ★★★★★ Memorable')
-  await expect(tablet.getByRole('dialog', { name: "Bo's rating" })).toBeHidden({ timeout: 3000 })
-  await expect(cup.getByRole('button', { name: 'Rate Warm Kii as Bo' })).toContainText('★5')
+  await expect(tablet.getByRole('heading', { name: 'Ratings (2)' })).toBeVisible()
+  await tablet.waitForTimeout(350) // a second star within 300 ms counts as a bounce
+  await stars.getByRole('radio', { name: '5 stars: Memorable' }).click()
+  await expect(tablet.getByRole('status')).toContainText('★★★★★ Memorable')
 
   await expect(tablet.getByRole('button', { name: /Synced/ })).toBeVisible({ timeout: 15_000 })
   await expect

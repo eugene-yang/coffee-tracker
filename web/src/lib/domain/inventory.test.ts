@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { tagsFromNotes } from './flavors'
-import { DEFAULT_REST_WINDOW, buildBagViews, compareSmart, groupViews, sectionOf, type InventoryRows } from './inventory'
+import { DEFAULT_REST_WINDOW, buildBagViews, compareBy, groupViews, sectionOf, type InventoryRows } from './inventory'
 import { parseRoastDate, parseWeightGrams } from './parse'
 import { AliasIndex, EMPTY_FILTER, buildIndex, canonicalize, editDistance, facetCounts, matchesFilter, search } from './search'
 import type { Bag, BagEvent, Coffee, Roaster } from './types'
@@ -89,7 +89,6 @@ describe('bag state and freshness', () => {
     const [justNow] = views({ bags: [bag('j')], events: [ev('j', 'frozen', new Date(NOW.getTime() + 500).toISOString())] })
     expect(justNow.frozenDays).toBe(0)
     expect(vs.map((v) => sectionOf(v, 'phone'))).toEqual(['ready', 'ready', 'ready'])
-    expect(vs.sort((a, b) => compareSmart('ready', a, b)).map((v) => v.id)).toEqual(['old', 'fresh', 'frozen'])
   })
 
   it('shows bags filled in from the label with the rest, still flagged for review', () => {
@@ -98,15 +97,11 @@ describe('bag state and freshness', () => {
     expect(sectionOf(v, 'phone')).toBe('ready')
   })
 
-  it('sorts open bags emptiest first and resting bags soonest ready first', () => {
+  it('sorts by roast date oldest first, bags without one last', () => {
     const vs = views({
-      bags: [bag('a', { weight_g: 200 }), bag('b', { weight_g: 50 }), bag('r1', { roast_date: '2026-10-22' }), bag('r2', { roast_date: '2026-10-19' })],
-      events: [ev('a', 'opened', '2026-10-20T00:00:00Z'), ev('b', 'opened', '2026-10-20T00:00:00Z')],
+      bags: [bag('mid', { roast_date: '2026-10-01' }), bag('none', { roast_date: null }), bag('old', { roast_date: '2026-09-01' }), bag('new', { roast_date: '2026-10-14' })],
     })
-    const open = vs.filter((v) => v.state === 'open').sort((x, y) => compareSmart('open', x, y))
-    const resting = vs.filter((v) => v.state === 'resting').sort((x, y) => compareSmart('resting', x, y))
-    expect(open.map((v) => v.id)).toEqual(['b', 'a'])
-    expect(resting.map((v) => v.id)).toEqual(['r2', 'r1'])
+    expect(vs.sort((a, b) => compareBy('roast_date', a, b)).map((v) => v.id)).toEqual(['old', 'mid', 'new', 'none'])
   })
 })
 
@@ -248,7 +243,7 @@ describe('groupViews', () => {
       events: [ev('done', 'finished', '2026-10-20T08:00:00Z')],
     })
   const shape = (group: Parameters<typeof groupViews>[1]) =>
-    groupViews(vs(), group, 'smart', 'phone').map((s) => [s.label, s.views.map((v) => v.id)])
+    groupViews(vs(), group, 'roast_date', 'phone').map((s) => [s.label, s.views.map((v) => v.id)])
 
   it('groups by origin country, biggest first, unknown last; bags waiting for a label stay on top', () => {
     expect(shape('country')).toEqual([

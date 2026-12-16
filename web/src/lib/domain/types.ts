@@ -72,6 +72,8 @@ export interface ExtractionFields {
   roast_date?: string
   weight?: string
   other_notes?: string
+  // Fields translated into English, as printed on the label
+  original?: Partial<Record<'coffee_name' | 'origin' | 'producer' | 'variety' | 'process' | 'roast_level' | 'altitude' | 'tasting_notes' | 'other_notes', string | string[]>>
 }
 
 export interface Extraction extends Row {
@@ -83,6 +85,7 @@ export interface Extraction extends Row {
   corrected_fields: string[] | null
   queued_at: string | null
   finished_at: string | null
+  reread_at?: string | null // someone asked to read the label again; the new reading replaces the details
 }
 
 export interface Alias extends Row {

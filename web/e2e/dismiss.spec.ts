@@ -9,7 +9,7 @@ const op = (table: string, id: string, patch: Record<string, unknown>) => ({
 })
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
 
-test('dismiss cups from pending tastings: one with undo, or all; synced per person, off the station strip', async ({ browser, request }) => {
+test('dismiss cups from pending tastings: one with undo, or all; synced per person', async ({ browser, request }) => {
   await request.post('/api/sync/push', {
     data: {
       ops: [
@@ -36,17 +36,6 @@ test('dismiss cups from pending tastings: one with undo, or all; synced per pers
   await expect(cards).toHaveCount(2)
   await cards.first().getByRole('button', { name: /^Dismiss Dismiss Test/ }).click()
   await expect(cards).toHaveCount(1)
-
-  // The station: Dot's avatar is off that cup, still offered on the other
-  await expect(page.getByRole('button', { name: /Synced/ })).toBeVisible({ timeout: 15_000 })
-  const station = await browser.newContext({ viewport: { width: 1024, height: 600 } })
-  await station.addInitScript(() => localStorage.setItem('coffee.userId', 'u-dis-b'))
-  const tablet = await station.newPage()
-  await tablet.goto('/')
-  const strip = tablet.getByRole('region', { name: 'Pending tastings' })
-  await expect(strip.getByRole('button', { name: 'Rate Dismiss Test as Dot' })).toHaveCount(1)
-  await expect(strip.getByRole('button', { name: 'Rate Dismiss Test as Dex' })).toHaveCount(2)
-  await station.close()
 
   // All at once (other specs' recent cups are on the list too)
   const all = page.getByRole('region', { name: 'Pending tastings' }).getByRole('article')

@@ -10,6 +10,6 @@ Every brewer picture follows these rules so new ones match the set.
   - `.s` outline stroke (`--ill-line`, width 5, round caps/joins), `.s.thin` detail lines (width 3, 60 %)
   - `.h` highlight (white, ~55 %), `.sh` ground shadow, `.in` inner opening, `.fl` flame
 - Draw the recognizable features (V60 spiral ribs, Kadou fluted rim + angular handle, Switch lever,
-  AeroPress plunger + cap, Dedica slim body + side wand, Siphon two globes on a stand); skip logos and text.
+  ORIGAMI Pinn short wide fluted cone on a foot ring, AeroPress plunger + cap, Dedica slim body + side wand, Siphon two globes on a stand); skip logos and text.
 - Each entry in `index.ts` sets the brewer's signature color (`accent`) — the one fill that tells brewers apart.
 - Review new drawings in the gallery (Settings → Equipment, or `/dev/gallery` in dev) in light and dark themes.

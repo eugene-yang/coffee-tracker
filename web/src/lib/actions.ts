@@ -66,6 +66,11 @@ export function retryExtraction(bagId: string): Promise<unknown> {
   return mutate('extraction', bagId, { status: 'queued', queued_at: nowIso() })
 }
 
+/** Read the label again (e.g. to translate it); the new reading replaces the details when it's done (see autofill). */
+export function rereadLabel(bagId: string): Promise<unknown> {
+  return mutate('extraction', bagId, { status: 'queued', queued_at: nowIso(), reread_at: nowIso() })
+}
+
 // ---- Review ---------------------------------------------------------------
 
 export const REVIEW_FIELDS = [
@@ -95,6 +100,32 @@ export function labelRoaster(ex: Extraction | undefined): string {
   return typeof v === 'string' ? v.trim() : ''
 }
 
+const ORIGINAL_LABELS = {
+  coffee_name: 'Name',
+  origin: 'Origin',
+  producer: 'Producer',
+  variety: 'Variety',
+  process: 'Process',
+  roast_level: 'Roast',
+  altitude: 'Altitude',
+  tasting_notes: 'Tasting notes',
+  other_notes: 'Notes',
+} as const
+
+/** The label's own wording of the fields the reader translated, for the notes ('' if none). */
+export function originalText(raw: Extraction['raw']): string {
+  const o = raw?.original
+  if (!o || typeof o !== 'object') return ''
+  const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const parts = Object.entries(ORIGINAL_LABELS).flatMap(([k, label]) => {
+    const v = o[k as keyof typeof ORIGINAL_LABELS]
+    const text = Array.isArray(v) ? v.map(s).filter(Boolean).join(', ') : s(v)
+    return text ? [`${label}: ${text}`] : []
+  })
+  // One line: the notes field is a single-line input
+  return parts.length ? `Original label — ${parts.join('; ')}` : ''
+}
+
 /**
  * Form values suggested by the label reader; unknown stays blank, never guessed. The roaster is
  * unified with one already in the inventory when the names are close (see matchRoaster).
@@ -121,7 +152,8 @@ export function suggestionsFrom(
     roast_level: s(raw.roast_level) && canonicalize(s(raw.roast_level), aliases, 'roast_level'),
     altitude: s(raw.altitude),
     tasting_notes: Array.isArray(raw.tasting_notes) ? raw.tasting_notes.map(s).filter(Boolean).join(', ') : '',
-    notes: s(raw.other_notes),
+    // Translated labels keep their own wording in the notes
+    notes: [s(raw.other_notes), originalText(raw)].filter(Boolean).join(' | '),
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v)) as Partial<ReviewForm>
 }
@@ -222,15 +254,28 @@ export async function applyExtraction(
   bagId: string,
   ex: Extraction,
   data: { roasters: Roaster[]; coffees: Coffee[]; aliases: Alias[] },
+  current?: { bag: Bag; coffee: Coffee; roaster: Roaster | undefined },
 ): Promise<boolean> {
   const suggestions = suggestionsFrom(ex, data.aliases, data.roasters, data.coffees)
   if (Object.keys(suggestions).length === 0) return false
+  let form = { ...emptyForm(), ...suggestions }
+  let flavorTags: string[] | null = null
+  if (current) {
+    // Read again: the new reading replaces what it has; details it lacks, the person's own notes
+    // and flavor tags stay
+    const before = formFromCoffee(current.coffee, current.roaster, current.bag)
+    form = { ...before, ...suggestions }
+    const old = before.notes.trim()
+    if (old && suggestions.notes && !normalize(suggestions.notes).includes(normalize(old))) form.notes = `${suggestions.notes} | ${old}`
+    const notes = form.tasting_notes.split(',').map((t) => t.trim()).filter(Boolean)
+    flavorTags = [...new Set([...(current.coffee.flavor_tags ?? []), ...tagsFromNotes(notes)])]
+  }
   await saveReview({
     bagId,
-    form: { ...emptyForm(), ...suggestions },
-    flavorTags: null,
+    form,
+    flavorTags,
     ...data,
-    currentCoffeeId: null,
+    currentCoffeeId: current?.bag.coffee_id ?? null,
     suggestions,
     hasExtraction: false, // corrections are counted when a person confirms
     auto: true,

@@ -4,6 +4,7 @@
 import aeropress from './aeropress.svg?raw'
 import espresso from './espresso.svg?raw'
 import kadou from './kadou.svg?raw'
+import pinn from './pinn.svg?raw'
 import siphon from './siphon.svg?raw'
 import switchSvg from './switch.svg?raw'
 import v60 from './v60.svg?raw'
@@ -20,6 +21,8 @@ export interface IllustrationInfo {
 export const ILLUSTRATIONS: IllustrationInfo[] = [
   { key: 'v60', name: 'Hario V60 (glass)', method: 'pour_over', accent: '#a9cbdb', svg: v60 },
   { key: 'kadou', name: 'Kadou', method: 'pour_over', accent: '#9cbfa7', svg: kadou },
+  { key: 'pinn-black', name: 'ORIGAMI Pinn (matte black)', method: 'pour_over', accent: '#35312e', svg: pinn },
+  { key: 'pinn-white', name: 'ORIGAMI Pinn (white)', method: 'pour_over', accent: '#f3f2ef', svg: pinn },
   { key: 'switch', name: 'Hario Switch', method: 'switch', accent: '#a9cbdb', svg: switchSvg },
   { key: 'aeropress', name: 'AeroPress', method: 'aeropress', accent: '#e07a4f', svg: aeropress },
   { key: 'espresso', name: "De'Longhi Dedica Arte", method: 'espresso', accent: '#c3c8ce', svg: espresso },

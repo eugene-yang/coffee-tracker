@@ -77,15 +77,57 @@ on `localhost`.
 6. **Stop / remove** — `docker compose stop` pauses it; `docker compose down` removes the container
    (the data folder stays).
 
-Notifications ("How's the cup?") and installing as an offline app on iPhone need HTTPS, which browsers
-require for service workers and push. Over plain HTTP the app still works in the browser; for HTTPS
-put a reverse proxy with a certificate (Caddy, Nginx Proxy Manager, Tailscale Serve) in front of
-port 8000 and set `COFFEE_PUSH_SUBJECT` to a real `mailto:` contact.
+### HTTPS
+
+The iPhone Home Screen app only works offline over HTTPS (iOS allows service workers only there), and
+notifications ("How's the cup?") need it too. A Caddy container in the same compose file serves the app
+on port 443 with a Let's Encrypt certificate, proving the domain through Cloudflare DNS. That works for
+a hostname that points at a LAN address, and nothing on the router has to be opened.
+
+1. **Cloudflare DNS record** — in the domain's zone: type `A`, name e.g. `coffee.private`, content the
+   server's LAN address (`192.168.0.227`), proxy status **DNS only** (grey cloud).
+2. **Cloudflare API token** — My Profile → API Tokens → Create Token → template *Edit zone DNS*;
+   Zone Resources: Include → Specific zone → the domain.
+3. **`deploy/.env`** — `COMPOSE_PROFILES=https`, `COFFEE_DOMAIN=<the hostname>`,
+   `CLOUDFLARE_API_TOKEN=<the token>`, then `docker compose up -d --build`. The first certificate takes
+   a minute (`docker compose logs -f caddy`); renewals are automatic.
+4. **Reinstall the app from the new address** on each device. It is a new origin, so the app starts
+   empty and pulls everything from the server; first let the old install sync anything added while
+   away from home (the outbox empties), then remove it.
+
+Phones keep working away from home on what they last synced, and sync again back on the Wi-Fi. Some
+routers refuse DNS answers with a LAN address ("DNS rebinding protection"): if the hostname doesn't
+resolve at home, allow it there. Set `COFFEE_PUSH_SUBJECT` to a real `mailto:` contact for
+notifications on iPhone.
+
+### Station tablet
+
+The station layout is meant for a wall- or counter-mounted tablet (a Fire 7 in landscape works) in
+[Fully Kiosk Browser](https://www.fully-kiosk.com/):
+
+- **Battery** — the battery level shows next to the sync dot and on the idle screen, but only if
+  the browser lets the page read it. In Fully Kiosk, turn on Settings → Advanced Web Settings → *Enable
+  JavaScript Interface*. Other browsers report it only over HTTPS. If neither is available, nothing shows.
+- **Theme** — the station starts dark. Settings → This device → Theme switches between System,
+  Light and Dark, and each device keeps its own choice.
+- **Rating** — cups are rated on the phone (Home lists the ones waiting). The station has no
+  tasting strip, but a cup can still be rated there by hand: tap the bag, then the brew in its history.
+- **Fully Kiosk** — immersive mode gives the app the full 600 px. A schedule can keep the screen on
+  during brewing hours.
+
+### Label reading
 
 Label reading uses the Ollama instance on the server (`OLLAMA_HOST`, model `COFFEE_VLM_MODEL`, default
 `qwen3.5:4b`). If Ollama is down, bags are still added and the review screen offers a retry; set
 `COFFEE_EXTRACTION=off` to turn it off. For local development without Ollama,
 `COFFEE_EXTRACTION=fake` answers every bag with the same sample label.
 
-Updating: `git pull && cd deploy && docker compose up -d --build`. Installed apps pick up the new
-version on their next launch.
+Labels printed in another language (Chinese, Japanese, …) are translated into English with the same
+model, and the printed text is kept with the reading; `COFFEE_TRANSLATE=off` turns translation off.
+*Read label again* on a bag page sends the label back to the reader, for example after adding a
+better photo. The new reading replaces the bag's details once it's done.
+
+### Updating
+
+`git pull && cd deploy && ./backup.sh && docker compose up -d --build` (backup first, in case a
+migration goes wrong). Installed apps pick up the new version on their next launch.

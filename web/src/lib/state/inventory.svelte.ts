@@ -2,6 +2,7 @@
 import {
   DEFAULT_DOSE_G,
   DEFAULT_REST_WINDOW,
+  DEFAULT_SORT,
   REST_WINDOW_SETTING,
   buildBagViews,
   type GroupKey,
@@ -54,7 +55,7 @@ class InventoryState {
   // Query state (not synced): search text, chips, sort
   text = $state('')
   filter = $state<InventoryFilter>({ ...EMPTY_FILTER })
-  sort = $state<SortKey>('smart')
+  sort = $state<SortKey>(DEFAULT_SORT)
   #display = $state<Display>(read('coffee.inventory.display', ['photos', 'list'], 'photos'))
   #group = $state<GroupKey>(read('coffee.inventory.group', ['state', 'country', 'roaster', 'roast', 'none'], 'state'))
 

@@ -39,7 +39,6 @@
     --ill-shadow: rgb(0 0 0 / 0.12);
     --ill-glass: rgb(200 222 235 / 0.5);
   }
-  :global(.station) .ill,
   :global([data-theme='dark']) .ill {
     --ill-line: #ece6df;
     --ill-body: #4a4540;

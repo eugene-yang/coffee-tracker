@@ -195,37 +195,29 @@ export function sectionOf(v: BagView, layout: 'phone' | 'station'): SectionId | 
   return v.state === 'frozen' ? 'ready' : v.state
 }
 
-export type SortKey = 'smart' | 'recent' | 'roast_date' | 'roaster'
+export type SortKey = 'roast_date' | 'recent' | 'roaster'
+
+export const DEFAULT_SORT: SortKey = 'roast_date'
 
 export const SORT_LABELS: Record<SortKey, string> = {
-  smart: 'Brew next',
-  recent: 'Recently added',
   roast_date: 'Roast date',
+  recent: 'Recently added',
   roaster: 'Roaster A–Z',
 }
 
-const nullsLast = (a: number | null, b: number | null) => (a == null ? 1 : b == null ? -1 : a - b)
+const newestAddedFirst = (a: BagView, b: BagView) => b.addedAt.localeCompare(a.addedAt)
 
-/** "Brew next" order within a section: finish open bags, then oldest ready, then soonest ready. */
-export function compareSmart(section: SectionId, a: BagView, b: BagView): number {
-  switch (section) {
-    case 'open':
-      return nullsLast(a.gramsLeft, b.gramsLeft)
-    case 'ready': // frozen bags included; their age doesn't count time in the freezer
-      return nullsLast(b.ageDays, a.ageDays)
-    case 'resting':
-      return nullsLast(a.readyInDays, b.readyInDays)
-    default:
-      return b.addedAt.localeCompare(a.addedAt)
-  }
-}
-
-export function compareBy(sort: Exclude<SortKey, 'smart'>, a: BagView, b: BagView): number {
+/** Roast date sorts oldest first (bags without one last); the rest as their labels say. */
+export function compareBy(sort: SortKey, a: BagView, b: BagView): number {
   switch (sort) {
+    case 'roast_date': {
+      const ra = a.bag.roast_date
+      const rb = b.bag.roast_date
+      if (ra !== rb) return ra == null ? 1 : rb == null ? -1 : ra.localeCompare(rb)
+      return newestAddedFirst(a, b)
+    }
     case 'recent':
-      return b.addedAt.localeCompare(a.addedAt)
-    case 'roast_date':
-      return (b.bag.roast_date ?? '').localeCompare(a.bag.roast_date ?? '')
+      return newestAddedFirst(a, b)
     case 'roaster':
       return a.roasterName.localeCompare(b.roasterName) || a.title.localeCompare(b.title)
   }
@@ -247,8 +239,6 @@ const UNKNOWN_LABELS: Record<Exclude<GroupKey, 'state' | 'none'>, string> = {
   roast: 'Roast not given',
 }
 
-const STATE_RANK: Record<string, number> = { open: 0, ready: 1, resting: 2 }
-
 export interface InventorySection {
   id: string
   label: string
@@ -260,17 +250,12 @@ function groupValue(v: BagView, group: 'country' | 'roaster' | 'roast'): string 
 }
 
 /**
- * Bags in sections: by status ("brew next" sections), origin country, roaster or roast type, or
+ * Bags in sections: by status, origin country, roaster or roast type, or
  * one flat list. Bags still waiting for their label keep their own section on top (phone), and
  * finished bags only appear in search results.
  */
 export function groupViews(views: BagView[], group: GroupKey, sort: SortKey, layout: 'phone' | 'station'): InventorySection[] {
-  const order = (a: BagView, b: BagView): number => {
-    if (sort !== 'smart') return compareBy(sort, a, b)
-    const sa = sectionOf(a, layout)!
-    const sb = sectionOf(b, layout)!
-    return (STATE_RANK[sa] ?? -1) - (STATE_RANK[sb] ?? -1) || compareSmart(sa, a, b)
-  }
+  const order = (a: BagView, b: BagView): number => compareBy(sort, a, b)
   const waiting: BagView[] = []
   const groups = new Map<string, BagView[]>()
   const unknown: BagView[] = []
@@ -294,7 +279,7 @@ export function groupViews(views: BagView[], group: GroupKey, sort: SortKey, lay
       .map((s) => ({
         id: s,
         label: SECTION_LABELS[s],
-        views: groups.get(s)!.sort((a, b) => (sort === 'smart' ? compareSmart(s, a, b) : compareBy(sort, a, b))),
+        views: groups.get(s)!.sort(order),
       }))
   } else if (group === 'none') {
     sections = groups.size ? [{ id: 'all', label: SORT_LABELS[sort], views: groups.get('all')!.sort(order) }] : []
@@ -306,7 +291,7 @@ export function groupViews(views: BagView[], group: GroupKey, sort: SortKey, lay
     if (unknown.length) sections.push({ id: `${group}:`, label: UNKNOWN_LABELS[group], views: unknown.sort(order) })
   }
   if (waiting.length) {
-    sections.unshift({ id: 'needs_review', label: SECTION_LABELS.needs_review, views: waiting.sort((a, b) => compareSmart('needs_review', a, b)) })
+    sections.unshift({ id: 'needs_review', label: SECTION_LABELS.needs_review, views: waiting.sort(newestAddedFirst) })
   }
   return sections
 }

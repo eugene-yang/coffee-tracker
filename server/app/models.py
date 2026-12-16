@@ -38,7 +38,7 @@ SYNC_TABLES: dict[str, SyncTable] = {
         _t("bag", text="coffee_id roast_date purchased_at review_state", number="weight_g price", json="tags"),
         _t("bag_event", text="bag_id kind at user_id", number="grams_delta"),
         _t("photo", text="bag_id sha256 uploaded", number="position width height", server_only="uploaded"),
-        _t("extraction", text="status model prompt_version error queued_at finished_at",
+        _t("extraction", text="status model prompt_version error queued_at finished_at reread_at",
            json="raw corrected_fields", server_only="model prompt_version raw error finished_at"),
         _t("alias", text="kind alias canonical"),
         _t("grinder", text="name setting_hint hidden_at"),

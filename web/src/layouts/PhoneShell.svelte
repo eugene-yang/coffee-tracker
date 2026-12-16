@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import ResumeBrew from '../components/ResumeBrew.svelte'
+  import Battery from '../components/Battery.svelte'
   import SyncDot from '../components/SyncDot.svelte'
   import { header } from '../lib/state/header.svelte'
   import { href } from '../lib/state/router.svelte'
@@ -22,6 +23,7 @@
     <h1>{title}</h1>
     <div class="actions">
       {#if header.actions}{@render header.actions()}{/if}
+      <Battery />
       <SyncDot />
     </div>
   </header>

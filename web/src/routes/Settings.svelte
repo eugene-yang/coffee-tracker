@@ -18,7 +18,16 @@
     type NewBagState,
     type RestWindow,
   } from '../lib/domain/inventory'
-  import { currentLayout, device, setDeviceUser, setLayoutChoice, type LayoutChoice } from '../lib/state/device.svelte'
+  import {
+    currentLayout,
+    currentTheme,
+    device,
+    setDeviceUser,
+    setLayoutChoice,
+    setThemeChoice,
+    type LayoutChoice,
+    type ThemeChoice,
+  } from '../lib/state/device.svelte'
   import { DOSE_SETTING } from '../lib/state/inventory.svelte'
   import { settingValue, users } from '../lib/state/live.svelte'
   import { PREVIEW, syncNow, syncState } from '../lib/state/sync.svelte'
@@ -32,7 +41,14 @@
     { value: 'station', label: 'Station' },
   ]
 
+  const THEMES: { value: ThemeChoice; label: string }[] = [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ]
+
   const layout = $derived(currentLayout())
+  const theme = $derived(currentTheme())
   let newName = $state('')
   let newColor = $state(COLORS[0])
   let newEmoji = $state<string | null>(null)
@@ -110,6 +126,14 @@
             aria-checked={device.layout === l.value}
             class:selected={device.layout === l.value}
             onclick={() => setLayoutChoice(l.value)}>{l.label}</button
+          >
+        {/each}
+      </div>
+      <span class="muted">Theme</span>
+      <div class="segmented" role="radiogroup" aria-label="Theme">
+        {#each THEMES as t (t.value)}
+          <button role="radio" aria-checked={theme === t.value} class:selected={theme === t.value} onclick={() => setThemeChoice(t.value)}
+            >{t.label}</button
           >
         {/each}
       </div>

@@ -1,0 +1,10 @@
+# HTTPS in front of the app (compose profile "https"; see README → Deployment).
+{$COFFEE_DOMAIN} {
+	tls {
+		dns cloudflare {$CLOUDFLARE_API_TOKEN}
+		# Check the challenge record with public DNS, not the home router's resolver
+		resolvers 1.1.1.1
+	}
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:{$COFFEE_PORT:8000}
+}
