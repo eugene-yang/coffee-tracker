@@ -20,6 +20,7 @@
     stepsFromLaps,
     timerView,
   } from '../lib/domain/brew'
+  import { hold } from '../lib/hold'
   import { beep, unlockAudio } from '../lib/sound'
   import { allowSleepAfter, keepAwake } from '../lib/wakelock'
   import { brewState, undoBrew } from '../lib/state/brew.svelte'
@@ -34,6 +35,11 @@
   const layout = $derived(currentLayout())
   const draft = $derived(brewState.draft)
   const p = $derived(draft?.params)
+
+  // Tap = 1 step, hold = 10 at a time (grinders with 100+ clicks)
+  function bumpGrind(delta: number) {
+    if (p) brewState.update({ grind_setting: stepGrind(p.grind_setting, delta) })
+  }
 
   // No draft, or an unstarted one for another bag → set up this bag, copying the last brew when possible.
   // A brew already timing for another bag is never replaced silently.
@@ -266,13 +272,13 @@
             <Stepper label="Temp" unit="°C" value={p.temp_c} onchange={(v) => brewState.update({ temp_c: v })} />
             <div class="grind">
               <span class="muted">Grind</span>
-              <button aria-label="Grind finer" onclick={() => brewState.update({ grind_setting: stepGrind(p.grind_setting, -1) })}>−</button>
+              <button aria-label="Grind finer" use:hold={() => bumpGrind(-10)} onclick={() => bumpGrind(-1)}>−</button>
               {#if layout === 'phone'}
                 <input type="text" aria-label="Grind setting" value={p.grind_setting ?? ''} oninput={(e) => brewState.update({ grind_setting: e.currentTarget.value || null })} />
               {:else}
                 <span class="value">{p.grind_setting ?? '—'}</span>
               {/if}
-              <button aria-label="Grind coarser" onclick={() => brewState.update({ grind_setting: stepGrind(p.grind_setting, 1) })}>+</button>
+              <button aria-label="Grind coarser" use:hold={() => bumpGrind(10)} onclick={() => bumpGrind(1)}>+</button>
             </div>
           </div>
         {/if}
@@ -292,7 +298,7 @@
         <button class="link" onclick={() => brewState.stop()} disabled={!brewingAs}>Log without timer</button>
       </div>
     {:else if draft.phase === 'running'}
-      <div class="timer">
+      <div class="timer" data-no-swipe>
         <div class="clock" aria-live="off">{formatClock(elapsed)}</div>
         {#if tv.current?.label || tv.current?.to_g}
           <div class="step">{tv.current.label ?? 'Pour'}{tv.current.to_g ? ` → ${tv.current.to_g} g` : ''}</div>
@@ -403,10 +409,18 @@
     grid-template-columns: 1fr var(--tap) 96px var(--tap);
     align-items: center;
     gap: 8px;
+    /* The buttons are held down for ±10: no text selection or iOS callout */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .grind button {
     padding: 0;
     font-size: 24px;
+  }
+  .grind input {
+    user-select: text;
+    -webkit-user-select: text;
   }
   .grind .value,
   .grind input {

@@ -298,9 +298,6 @@
 </div>
 
 <style>
-  .settings {
-    max-width: 640px;
-  }
   .link {
     display: block;
     color: var(--text);

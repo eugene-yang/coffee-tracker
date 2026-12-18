@@ -52,6 +52,11 @@ export async function toggleTag(bagId: string, tag: string): Promise<void> {
   await mutate('bag', bagId, { tags: toggleBagTag(row?.tags, tag) })
 }
 
+/** Where the bag is kept; null clears it. */
+export function setLocation(bagId: string, location: string | null): Promise<unknown> {
+  return mutate('bag', bagId, { location })
+}
+
 export function undoBagEvent(eventId: string): Promise<unknown> {
   return remove('bag_event', eventId)
 }

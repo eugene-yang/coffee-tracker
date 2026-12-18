@@ -37,6 +37,7 @@ export interface BagView {
   roastType: string | null // Filter, Espresso, Omni, Light…
   process: string | null // one spelling: "WASHED" / "水洗" → "Washed"
   tags: string[] // the household's own labels ("Everyday", "Precious")
+  location: string | null // where the bag is kept
   flavorTags: string[]
   families: string[]
   ageDays: number | null // effective: days off roast minus time in the freezer
@@ -161,6 +162,7 @@ export function buildBagViews(rows: InventoryRows, opts: InventoryOptions): BagV
       roastType: roastTypeOf(coffee?.roast_level),
       process: processOf(coffee?.process) || null,
       tags: bag.tags ?? [],
+      location: bag.location || null,
       flavorTags,
       families: [...new Set(flavorTags.map(familyOf).filter((f): f is string => !!f))],
       ageDays,

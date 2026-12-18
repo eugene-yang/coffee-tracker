@@ -39,7 +39,7 @@ Multiple people share one inventory; each has their own tastings and preferences
 - POS rules:
   - Targets: 72px primary, ≥ 56px secondary, 12px gaps, 16px dead zone at the bezels
   - Readable at 1–1.5 m: timer 160px, step label 40px, tile titles 18px, body ≥ 16px
-  - Wet hands: taps only (no swipe / long-press / drag), ignore double taps within 300 ms, undo toasts instead of confirms, Done and Reset at opposite ends
+  - Wet hands: taps only (no swipe / long-press / drag needed; holding grind −/+ for ±10 and swiping back are only shortcuts), ignore double taps within 300 ms, undo toasts instead of confirms, Done and Reset at opposite ends
   - Max three bands in 1024×600 landscape (header 56 / Brew again shortcuts 80 / grid) + a 360px side panel for detail; Fully Kiosk immersive mode
   - Dark theme `#121212` background (LCD, not OLED), `#EDEDED` text, status colors always paired with an icon / word
   - Idle after 2 min → dim clock, last brewer's avatar, pending-tasting count, "Tap to start"; the first tap only wakes (no accidental brews)

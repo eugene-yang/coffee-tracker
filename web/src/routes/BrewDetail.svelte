@@ -12,7 +12,7 @@
   import { device } from '../lib/state/device.svelte'
   import { inventory } from '../lib/state/inventory.svelte'
   import { brews, brewers, grinders, recipes, tastings, users } from '../lib/state/live.svelte'
-  import { href, navigate, route } from '../lib/state/router.svelte'
+  import { goBack, href, route } from '../lib/state/router.svelte'
   import { dateTime } from '../lib/state/shortcuts.svelte'
   import { rateLink, ratedToast, tastingState } from '../lib/state/tastings.svelte'
 
@@ -49,8 +49,7 @@
   }
 
   function back() {
-    if (history.length > 1) history.back()
-    else navigate('/')
+    goBack()
   }
 </script>
 

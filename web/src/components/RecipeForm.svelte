@@ -54,7 +54,7 @@
 </script>
 
 {#if naming}
-  <div class="recipe-form stack" role="group" aria-label="Name the steps">
+  <div class="recipe-form stack" data-no-swipe role="group" aria-label="Name the steps">
     <h3>Name the steps</h3>
     <p class="muted">One step per lap. Keep the numbers or call them what they are, e.g. Bloom, Pour, Drawdown.</p>
     {#each naming as s, i (i)}
@@ -74,7 +74,7 @@
     </div>
   </div>
 {:else}
-  <div class="recipe-form stack">
+  <div class="recipe-form stack" data-no-swipe>
     <label class="field">
       <span class="muted">Name</span>
       <input type="text" bind:value={r.name} placeholder="e.g. Daily V60" />

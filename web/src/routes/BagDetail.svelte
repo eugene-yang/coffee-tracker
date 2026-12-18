@@ -2,6 +2,7 @@
   // A bag: brew it first, then its state, its whole brew + rating history and the label details.
   // Editing the details (or reviewing a new bag's label) is a separate step.
   import BagActions from '../components/BagActions.svelte'
+  import BagLocation from '../components/BagLocation.svelte'
   import BagTags from '../components/BagTags.svelte'
   import BagHistory from '../components/BagHistory.svelte'
   import ConfirmDialog from '../components/ConfirmDialog.svelte'
@@ -17,7 +18,7 @@
   import { device } from '../lib/state/device.svelte'
   import { inventory } from '../lib/state/inventory.svelte'
   import { bags, brewers, brews, extractions } from '../lib/state/live.svelte'
-  import { href, navigate, replace, route } from '../lib/state/router.svelte'
+  import { goBack, href, navigate, replace, route } from '../lib/state/router.svelte'
 
   const id = $derived(route.path.split('/')[2] ?? '')
   const view = $derived(inventory.byId.get(id))
@@ -101,7 +102,7 @@
   <p class="muted">{bags.loaded ? 'This bag doesn’t exist (anymore).' : 'Loading…'}</p>
 {:else}
   <div class="stack detail">
-    <a class="back" href={href('/inventory')} onclick={(e) => { e.preventDefault(); history.length > 1 ? history.back() : navigate('/inventory') }}>‹ Inventory</a>
+    <a class="back" href={href('/inventory')} onclick={(e) => { e.preventDefault(); goBack() }}>‹ Inventory</a>
 
     {#if editing}
       <div class="row edit-head">
@@ -137,6 +138,7 @@
         <p class="amount">{view.lastCup ? 'Last cup' : `~${view.cupsLeft} cups`} · {Math.round(view.gramsLeft)} g left</p>
       {/if}
       <BagActions {view} />
+      <BagLocation {view} />
       <BagTags {view} />
 
       <BagHistory bagId={view.id} />

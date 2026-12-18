@@ -19,7 +19,7 @@
   import { currentLayout, device } from '../lib/state/device.svelte'
   import { inventory } from '../lib/state/inventory.svelte'
   import { brewers, brews, tastings, users } from '../lib/state/live.svelte'
-  import { href, navigate, replace, route } from '../lib/state/router.svelte'
+  import { goBack, href, navigate, replace, route } from '../lib/state/router.svelte'
   import { dateTime, timeAgo } from '../lib/state/shortcuts.svelte'
   import { rateCup, rateLink, tastingState, toggleTastingTag, updateTasting } from '../lib/state/tastings.svelte'
 
@@ -93,8 +93,7 @@
 
   function back() {
     saveNote()
-    if (history.length > 1) history.back()
-    else navigate('/')
+    goBack()
   }
 </script>
 

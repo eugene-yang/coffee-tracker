@@ -189,7 +189,7 @@
 {/if}
 
 {#snippet brewerEditor()}
-  <div class="card stack">
+  <div class="card stack" data-no-swipe>
     <input type="text" bind:value={brewerForm.name} placeholder="Name, e.g. Origami" aria-label="Brewer name" />
     <div class="chips">
       {#each METHODS as m (m)}
@@ -223,7 +223,7 @@
 {/snippet}
 
 {#snippet grinderEditor()}
-  <div class="card stack">
+  <div class="card stack" data-no-swipe>
     <input type="text" bind:value={grinderForm.name} placeholder="Name, e.g. Comandante C40" aria-label="Grinder name" />
     <input type="text" bind:value={grinderForm.setting_hint} placeholder="How settings look, e.g. 22 clicks or 2.3.1" aria-label="Setting format" />
     <div class="row">
@@ -247,7 +247,6 @@
     flex: none;
   }
   .equipment {
-    max-width: 680px;
     padding-bottom: 24px;
   }
   .back {

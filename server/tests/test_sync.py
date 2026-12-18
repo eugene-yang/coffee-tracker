@@ -82,6 +82,13 @@ def test_bag_tags_roundtrip_as_a_list(client):
     assert row["tags"] == ["Everyday", "Precious"]
 
 
+def test_bag_location_roundtrips_and_clears(client):
+    push(client, op(table="bag", id="b1", review_state="reviewed", location="Freezer drawer 2"))
+    assert pull(client)["rows"][0]["row"]["location"] == "Freezer drawer 2"
+    push(client, op(table="bag", id="b1", location=None))
+    assert pull(client)["rows"][0]["row"]["location"] is None
+
+
 @pytest.mark.parametrize(
     "bad",
     [

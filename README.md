@@ -107,11 +107,16 @@ The station layout is meant for a wall- or counter-mounted tablet (a Fire 7 in l
 
 - **Battery** — the battery level shows next to the sync dot and on the idle screen, but only if
   the browser lets the page read it. In Fully Kiosk, turn on Settings → Advanced Web Settings → *Enable
-  JavaScript Interface*. Other browsers report it only over HTTPS. If neither is available, nothing shows.
+  JavaScript Interface*. Other browsers, Webview Kiosk included, report it only
+  over HTTPS: open the app at its https address. If neither is available, nothing shows.
 - **Theme** — the station starts dark. Settings → This device → Theme switches between System,
   Light and Dark, and each device keeps its own choice.
 - **Rating** — cups are rated on the phone (Home lists the ones waiting). The station has no
   tasting strip, but a cup can still be rated there by hand: tap the bag, then the brew in its history.
+- **Going back** — swipe sideways, either way. Open forms and a running brew timer ignore it.
+- **Saving battery** — keep the kiosk browser's *Keep Screen On* off and let the screen time out (5 minutes
+  works); with Android's swipe lock screen off (`adb shell locksettings set-disabled true`), the power button
+  goes straight back to the app.
 - **Fully Kiosk** — immersive mode gives the app the full 600 px. A schedule can keep the screen on
   during brewing hours.
 
