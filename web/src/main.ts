@@ -8,12 +8,14 @@ import { startSync, syncFasterWhile } from './lib/state/sync.svelte'
 import { bags, extractions } from './lib/state/live.svelte'
 import { refreshPushOwner } from './lib/push'
 import { startAutofill } from './lib/autofill'
+import { startSwipeBack } from './lib/swipe'
 import { startBattery } from './lib/state/battery.svelte'
 
 setActor(() => device.userId)
 // Ask the browser not to evict local data (installed Home Screen apps are exempt anyway)
 navigator.storage?.persist?.().catch(() => {})
 startRouter()
+startSwipeBack()
 startSync()
 startAutofill()
 startBattery()

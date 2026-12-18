@@ -13,9 +13,14 @@ export function href(path: string): string {
 
 export const route = $state({ path: toAppPath(window.location.pathname) })
 
+/** How many in-app pages are behind this one (kept in the history entry, so it survives a reload). */
+function depth(): number {
+  return (history.state as { depth?: number } | null)?.depth ?? 0
+}
+
 export function navigate(path: string): void {
   if (path === route.path) return
-  history.pushState(null, '', href(path))
+  history.pushState({ depth: depth() + 1 }, '', href(path))
   route.path = path
   window.scrollTo(0, 0)
   document.querySelector('[data-scroll]')?.scrollTo(0, 0) // the phone layout scrolls inside <main>
@@ -23,8 +28,16 @@ export function navigate(path: string): void {
 
 /** Change the URL without a new history entry (e.g. once a screen's record has an id). */
 export function replace(path: string): void {
-  history.replaceState(null, '', href(path))
+  history.replaceState(history.state, '', href(path))
   route.path = path
+}
+
+/** The page before this one; opened directly (nothing behind it), the page it belongs to. */
+export function goBack(): void {
+  if (depth() > 0) return history.back()
+  const [section, id] = route.path.split('/').slice(1)
+  if (section === 'settings' && id) replace('/settings')
+  else replace(section === 'bag' || section === 'capture' ? '/inventory' : '/')
 }
 
 export function startRouter(): void {

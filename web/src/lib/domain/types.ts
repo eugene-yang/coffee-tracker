@@ -38,6 +38,7 @@ export interface Bag extends Row {
   // capturing: on the phone's extra-photos page; the label isn't read until it's done
   review_state: 'capturing' | 'needs_review' | 'reviewed' | null
   tags?: string[] | null // the household's own labels: "Everyday", "Precious"
+  location?: string | null // where it's kept, free text: "Freezer drawer 2"
 }
 
 export type BagEventKind = 'opened' | 'frozen' | 'thawed' | 'finished' | 'adjust'

@@ -1,6 +1,6 @@
 // In-memory inventory search and filters. Everything is synchronous: the whole inventory is local.
 import { flavorTag } from './flavors'
-import type { BagView, BagState } from './inventory'
+import type { BagView } from './inventory'
 import type { Alias } from './types'
 
 export type SearchField = 'roaster' | 'name' | 'origin' | 'producer' | 'variety' | 'process' | 'flavor' | 'notes' | 'tag'
@@ -152,24 +152,27 @@ export function search(index: SearchIndex, query: string): Map<string, SearchHit
   return hits
 }
 
-export type StateChip = 'ready' | 'low' | 'frozen'
+export type StateChip = 'low' | 'frozen'
 
 export interface InventoryFilter {
   states: StateChip[]
   families: string[]
   tags: string[]
+  location: string[]
   roaster: string[]
   country: string[]
   process: string[]
   roast_level: string[]
 }
 
-export const EMPTY_FILTER: InventoryFilter = { states: [], families: [], tags: [], roaster: [], country: [], process: [], roast_level: [] }
+export const EMPTY_FILTER: InventoryFilter = { states: [], families: [], tags: [], location: [], roaster: [], country: [], process: [], roast_level: [] }
 
-export type Facet = 'roaster' | 'country' | 'process' | 'roast_level'
+export type Facet = 'location' | 'roaster' | 'country' | 'process' | 'roast_level'
 
 export function facetValue(v: BagView, facet: Facet): string | null {
   switch (facet) {
+    case 'location':
+      return v.location
     case 'roaster':
       return v.roasterName || null
     case 'country':
@@ -182,7 +185,6 @@ export function facetValue(v: BagView, facet: Facet): string | null {
 }
 
 const STATE_MATCH: Record<StateChip, (v: BagView) => boolean> = {
-  ready: (v) => v.state === ('ready' satisfies BagState) || v.state === 'open' || v.state === 'frozen',
   low: (v) => v.lastCup,
   frozen: (v) => v.state === 'frozen',
 }
@@ -192,7 +194,7 @@ export function matchesFilter(v: BagView, f: InventoryFilter, skip?: Facet): boo
   if (f.states.length && !f.states.some((s) => STATE_MATCH[s](v))) return false
   if (f.families.length && !f.families.some((fam) => v.families.includes(fam))) return false
   if (f.tags.length && !f.tags.some((t) => v.tags.includes(t))) return false
-  for (const facet of ['roaster', 'country', 'process', 'roast_level'] as Facet[]) {
+  for (const facet of ['location', 'roaster', 'country', 'process', 'roast_level'] as Facet[]) {
     if (facet === skip || f[facet].length === 0) continue
     const value = facetValue(v, facet)
     if (!value || !f[facet].includes(value)) return false

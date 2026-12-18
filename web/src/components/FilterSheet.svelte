@@ -2,10 +2,11 @@
   import { facetCounts, type Facet } from '../lib/domain/search'
   import { inventory } from '../lib/state/inventory.svelte'
 
-  // `only`: show just these facets (the Origin chip opens the sheet on origin countries)
+  // `only`: show just these facets (the Location, Roaster and Origin chips each open the sheet on their own)
   let { onclose, only = null }: { onclose: () => void; only?: Facet[] | null } = $props()
 
   const ALL_FACETS: { key: Facet; label: string }[] = [
+    { key: 'location', label: 'Location' },
     { key: 'country', label: 'Origin' },
     { key: 'roaster', label: 'Roaster' },
     { key: 'roast_level', label: 'Roast type' },
@@ -43,7 +44,7 @@
         </div>
       </section>
   {:else}
-    <p class="muted">Nothing to filter yet.</p>
+    <p class="muted">{only?.[0] === 'location' ? 'No locations yet. Set one on a bag: open it and tap + Location.' : 'Nothing to filter yet.'}</p>
   {/each}
   <div class="actions">
     <button

@@ -18,12 +18,11 @@
   const layout = $derived(currentLayout())
   const shortcuts = $derived(shortcutsFor())
   const STATE_CHIPS: { key: StateChip; label: string }[] = [
-    { key: 'ready', label: 'Ready' },
     { key: 'low', label: 'Low' },
     { key: 'frozen', label: 'Frozen' },
   ]
 
-  // The filter sheet: every facet (More) or just origin countries (Origin chip)
+  // The filter sheet: every facet (More) or just one (Location, Roaster and Origin chips)
   let sheet = $state<Facet[] | null | false>(false)
   let menu = $state<'sort' | 'group' | null>(null)
   let searchOpen = $state(inventory.text !== '')
@@ -51,9 +50,13 @@
   const stock = $derived(live.filter((v) => v.state !== 'finished').length)
   const shownStock = $derived(live.filter((v) => v.state !== 'finished' && visible.has(v.id)).length)
 
-  // Origin has its own chip; More counts the rest
-  const activeChips = $derived([...inventory.filter.roaster, ...inventory.filter.process, ...inventory.filter.roast_level])
-  const countries = $derived(inventory.filter.country)
+  // These have their own chips; More counts the rest
+  const TOP_FACETS: { key: Facet; label: string }[] = [
+    { key: 'location', label: 'Location' },
+    { key: 'roaster', label: 'Roaster' },
+    { key: 'country', label: 'Origin' },
+  ]
+  const activeChips = $derived([...inventory.filter.process, ...inventory.filter.roast_level])
 
   function toggleState(key: StateChip) {
     const s = inventory.filter.states
@@ -87,6 +90,17 @@
     inventory.group = key
     menu = null
   }
+
+  // Swiping back on the station closes the open bag first
+  $effect(() => {
+    const onback = (e: Event) => {
+      if (layout !== 'station' || !selectedId) return
+      e.preventDefault()
+      selectedId = null
+    }
+    window.addEventListener('swipeback', onback)
+    return () => window.removeEventListener('swipeback', onback)
+  })
 
   async function openSearch() {
     searchOpen = true
@@ -139,9 +153,12 @@
       </button>
     {/if}
     {#if layout === 'station'}{@render displayToggle()}{/if}
-    <button class="chip" class:on={countries.length > 0} onclick={() => (sheet = ['country'])}
-      >{countries.length === 1 ? countries[0] : countries.length ? `Origin · ${countries.length}` : 'Origin'}</button
-    >
+    {#each TOP_FACETS as f (f.key)}
+      {@const on = inventory.filter[f.key]}
+      <button class="chip" class:on={on.length > 0} onclick={() => (sheet = [f.key])}
+        >{on.length === 1 ? on[0] : on.length ? `${f.label} · ${on.length}` : f.label}</button
+      >
+    {/each}
     <button class="chip" class:on={inventory.group !== 'state'} aria-expanded={menu === 'group'} onclick={() => (menu = menu === 'group' ? null : 'group')}
       >Group: {GROUP_LABELS[inventory.group]}</button
     >

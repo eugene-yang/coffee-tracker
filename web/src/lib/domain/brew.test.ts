@@ -156,6 +156,8 @@ describe('params', () => {
     expect(stepGrind('0', -1)).toBe('0')
     expect(stepGrind('2.3.1', 1)).toBe('2.3.1')
     expect(stepGrind(null, 1)).toBe('1')
+    expect(stepGrind('95', 10)).toBe('105')
+    expect(stepGrind('4', -10)).toBe('0')
   })
   it('parses typed steps and writes them back', () => {
     const steps = parseSteps('0:00 Bloom 50g\n0:45 pour to 150 g\nswirl gently')

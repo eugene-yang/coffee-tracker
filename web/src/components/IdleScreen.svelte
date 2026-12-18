@@ -48,7 +48,7 @@
 
 {#if idle}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="idle" role="button" tabindex="0" aria-label="Tap to start" onpointerdown={(e) => e.stopPropagation()} onclick={wake} onkeydown={wake}>
+  <div class="idle" data-no-swipe role="button" tabindex="0" aria-label="Tap to start" onpointerdown={(e) => e.stopPropagation()} onclick={wake} onkeydown={wake}>
     <div class="corner"><Battery size="large" /></div>
     <div class="time">{clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
     <div class="who">

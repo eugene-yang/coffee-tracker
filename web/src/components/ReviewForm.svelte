@@ -162,7 +162,7 @@
   </label>
 {/snippet}
 
-<div class="review stack">
+<div class="review stack" data-no-swipe>
   {#if view.needsReview}
     <div class="status">
       {#if !extraction || extraction.status === 'queued' || extraction.status === 'running'}

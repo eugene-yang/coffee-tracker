@@ -163,7 +163,7 @@ describe('search', () => {
 
 describe('filters', () => {
   const vs = views({
-    bags: [bag('a'), bag('b'), bag('c', { roast_date: '2026-10-22' })],
+    bags: [bag('a', { location: 'Shelf' }), bag('b', { location: 'Freezer' }), bag('c', { roast_date: '2026-10-22' })],
     coffees: [
       coffee('a', { flavor_tags: ['blueberry'], process: 'Natural' }),
       coffee('b', { flavor_tags: ['dark_chocolate'], origin: 'Brazil' }),
@@ -174,7 +174,9 @@ describe('filters', () => {
   it('ORs within a group and ANDs across groups', () => {
     const pick = (f: Partial<typeof EMPTY_FILTER>) => vs.filter((v) => matchesFilter(v, { ...EMPTY_FILTER, ...f })).map((v) => v.id)
     expect(pick({ families: ['fruity', 'floral'] })).toEqual(['a', 'c'])
-    expect(pick({ families: ['fruity', 'floral'], states: ['ready'] })).toEqual(['a'])
+    expect(pick({ families: ['fruity', 'floral'], process: ['Natural'] })).toEqual(['a'])
+    expect(pick({ location: ['Freezer'] })).toEqual(['b'])
+    expect(pick({ location: ['Freezer', 'Shelf'], roaster: ['Onyx'] })).toEqual(['a', 'b'])
     expect(pick({ country: ['Kenya'] })).toEqual(['a', 'c'])
   })
 

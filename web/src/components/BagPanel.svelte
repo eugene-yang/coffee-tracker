@@ -1,6 +1,7 @@
 <script lang="ts">
   // Station: bag details beside the grid (tap a tile), big Brew again on top, the last few brews below
   import BagActions from './BagActions.svelte'
+  import BagLocation from './BagLocation.svelte'
   import BagTags from './BagTags.svelte'
   import BagHistory from './BagHistory.svelte'
   import FreshnessBar from './FreshnessBar.svelte'
@@ -45,6 +46,7 @@
     <p class="amount">{view.lastCup ? 'Last cup' : `~${view.cupsLeft} cups`} · {Math.round(view.gramsLeft)} g left</p>
   {/if}
   <BagActions {view} />
+  <BagLocation {view} />
   <BagTags {view} />
 
   {#if view.needsReview}
